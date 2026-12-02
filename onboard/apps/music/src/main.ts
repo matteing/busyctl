@@ -2,8 +2,7 @@ import manifest from "./appmeta/manifest.json";
 import fallback from "./fallback.json";
 import {
   covers,
-  spectrum,
-  spectrumHeaders,
+  visualizer,
   validScene,
   type Element,
   type Scene,
@@ -30,8 +29,7 @@ let track: Track | undefined,
   fingerprint = "",
   scene: Scene = fallback,
   artReady = false;
-let frame = 0,
-  phase = 0,
+let phase = 0,
   deadline = 0,
   status = "Connecting to Jam";
 let issue = false;
@@ -39,7 +37,12 @@ let full = true,
   busy = false,
   revision = 0,
   previousVisual: boolean | undefined;
-let headers = spectrumHeaders(scene, false);
+const blankCover = {
+  ...fallback,
+  cover: "0".repeat(1176),
+  gray_cover: "0".repeat(1176),
+};
+let artworkStatus = "";
 let pollTimer: number | undefined, drawTimer: number | undefined;
 
 function invalidate() {
@@ -90,14 +93,12 @@ async function draw() {
   if (closed || busy) return;
   busy = true;
   const token = revision,
-    mode = !!track && visual && !issue,
+    mode = !!track && visual && playing && !issue,
     now = Date.now();
   let delay = 10000;
   try {
     if (previousVisual !== undefined && mode !== previousVisual) {
-      const ids = previousVisual
-        ? Array.from({ length: 7 }, (_, i) => "band" + i)
-        : ["title", "artist"];
+      const ids = previousVisual ? ["spectrum", "gradient"] : ["artist"];
       await display("DELETE", { element_ids: ids });
       previousVisual = undefined;
       if (closed || token !== revision) return;
@@ -106,8 +107,11 @@ async function draw() {
     if (issue) {
       if (full)
         elements.push(
-          ...covers(fallback, true),
-          text("title", "Jam Music", 0, "#777777FF", false),
+          ...covers(
+            track && artReady ? scene : track ? blankCover : fallback,
+            true,
+          ),
+          text("title", track?.name || "Jam Music", 0, "#777777FF", false),
           {
             ...text("artist", status, 7, "#999999FF", true),
             scroll_rate: 500,
@@ -115,16 +119,22 @@ async function draw() {
           },
         );
     } else if (track) {
-      if (playing && now >= deadline && !full) {
-        if (mode) {
-          const elapsed = 1 + Math.floor((now - deadline) / (1000 / 15));
-          frame = (frame + elapsed) % 90;
-          deadline += elapsed * (1000 / 15);
-        } else phase = (phase + 1) % 4;
-      }
-      if (full) elements.push(...covers(scene, !playing));
-      if (mode) elements.push(...spectrum(scene, headers, frame));
-      else
+      if (!mode && playing && now >= deadline && !full) phase = (phase + 1) % 4;
+      if (full)
+        elements.push(...covers(artReady ? scene : blankCover, !playing));
+      if (mode) {
+        elements.push(...visualizer(scene), {
+          ...text(
+            "title",
+            track.name + " - " + track.artist,
+            0,
+            "#FFFFFFFF",
+            true,
+          ),
+          scroll_rate: 450,
+          scroll_repeat_delay: 750,
+        });
+      } else
         elements.push(
           text(
             "title",
@@ -160,11 +170,36 @@ async function draw() {
           id: "status",
           type: "text",
           display: "back",
-          text: status,
+          text:
+            !issue && track && artworkStatus
+              ? status + " / " + artworkStatus
+              : status,
           x: 2,
           y: 24,
           font: "small",
           width: 156,
+        },
+        {
+          id: "rearTitle",
+          type: "text",
+          display: "back",
+          x: 2,
+          y: 4,
+          width: 145,
+          font: "small",
+          text: track?.name || "Jam Music",
+          scroll_rate: 300,
+        },
+        {
+          id: "rearArtist",
+          type: "text",
+          display: "back",
+          x: 2,
+          y: 14,
+          width: 145,
+          font: "small",
+          text: track?.artist || " ",
+          scroll_rate: 300,
         },
         {
           id: "help",
@@ -179,8 +214,8 @@ async function draw() {
     if (elements.length) await display("POST", { priority: 100, elements });
     previousVisual = mode;
     if (token === revision) {
-      if (playing && track && !issue) {
-        const interval = mode ? 1000 / 15 : phase % 2 === 0 ? 6000 : 3000;
+      if (!mode && playing && track && !issue) {
+        const interval = phase % 2 === 0 ? 6000 : 3000;
         if (now >= deadline || !deadline) deadline = now + interval;
         delay = deadline - Date.now();
       }
@@ -191,7 +226,7 @@ async function draw() {
     delay = 10000;
   } finally {
     busy = false;
-    if (token !== revision || full || (playing && track && !issue))
+    if (token !== revision || full || (!mode && playing && track && !issue))
       schedule(token === revision ? delay : 10);
   }
 }
@@ -233,15 +268,13 @@ async function poll() {
       message("Check Jam music configuration", true);
       return;
     }
-    if (
-      snap.recent.unavailable ||
-      (sync === "degraded" && !snap.current.playback)
-    ) {
+    const active = snap.current.playback?.track;
+    const candidate = active || track || snap.recent.tracks[0];
+    const delayed = snap.recent.unavailable || (sync === "degraded" && !active);
+    if (!candidate && delayed) {
       message("Jam music feed unavailable - retrying", true);
       return;
     }
-    const active = snap.current.playback?.track;
-    const candidate = active || track;
     if (!candidate) {
       message("Idle");
       return;
@@ -259,42 +292,52 @@ async function poll() {
       candidate.artwork_url || "",
     ]);
     const changed = identity !== fingerprint;
-    let nextScene = changed ? fallback : scene,
-      ready = artReady && !changed;
-    if (!ready && candidate.artwork_url) {
+    const activeNow = !!active;
+    const playbackChanged = activeNow !== playing;
+    if (changed) {
+      track = { ...candidate, name, artist };
+      fingerprint = identity;
+      artReady = false;
+      scene = fallback;
+      phase = 0;
+      artworkStatus = candidate.artwork_url ? "Loading art" : "No artwork";
+    }
+    playing = activeNow;
+    if (changed || playbackChanged) {
+      deadline = 0;
+      invalidate();
+    }
+    message(
+      delayed
+        ? "Jam music sync delayed - retrying"
+        : playing
+          ? "Now playing"
+          : "Paused",
+      delayed,
+    );
+    if (!artReady && candidate.artwork_url) {
+      let note = "Art unavailable";
       try {
         const asset = await get(
           "bar-scene?track_id=" + encodeURIComponent(candidate.id),
         );
         if (asset.ok) {
           const data = await asset.json();
-          if (validScene(data)) {
-            nextScene = data;
-            ready = true;
+          if (!closed && validScene(data)) {
+            scene = data;
+            artReady = true;
+            note = "";
+            invalidate();
           }
-        }
+        } else note = "Art HTTP " + asset.status;
       } catch {
-        /* Keep metadata visible and retry artwork on the next poll. */
+        /* Titles remain usable and the next snapshot retries artwork. */
+      }
+      if (!closed && artworkStatus !== note) {
+        artworkStatus = note;
+        invalidate();
       }
     }
-    if (closed) return;
-    const activeNow = !!active;
-    const redraw = changed || nextScene !== scene || playing !== activeNow;
-    if (changed) {
-      frame = 0;
-      phase = 0;
-    }
-    fingerprint = identity;
-    track = { ...candidate, name, artist };
-    scene = nextScene;
-    artReady = ready;
-    playing = activeNow;
-    if (redraw) {
-      headers = spectrumHeaders(scene, !playing);
-      deadline = 0;
-      invalidate();
-    }
-    message(playing ? "Now playing" : "Paused");
   } catch (error) {
     const detail = String(error);
     if (/dns/i.test(detail)) failure = "Jam DNS failed - check Wi-Fi DNS";

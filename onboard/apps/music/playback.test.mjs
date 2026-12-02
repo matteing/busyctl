@@ -9,7 +9,6 @@ let input,
   poll,
   next,
   action = "waiting",
-  frame,
   now = 1000,
   sceneReads = 0,
   draws = 0;
@@ -107,15 +106,11 @@ assert.equal(elements.get("title").text, "Cafe");
 assert.equal(elements.get("status").text, "Now playing");
 input({ key: "ok", action: "short" });
 await draw();
-assert.ok(!elements.has("title"));
-assert.equal(
-  [...elements.keys()].filter((k) => k.startsWith("band")).length,
-  7,
-);
-frame = elements.get("band3").data;
-now += 150;
-await draw();
-assert.notEqual(elements.get("band3").data, frame);
+assert.equal(elements.get("title").text, "Cafe - Artist");
+assert.equal(elements.get("spectrum").path, "animations/spectrum.anim");
+assert.equal(elements.get("spectrum").loop, true);
+assert.equal(elements.get("rearArtist").text, "Artist");
+assert.equal(next, null);
 action = "paused";
 await poll();
 await draw();
@@ -137,7 +132,7 @@ for (const e of elements.values()) {
 assert.equal(sceneReads, 1);
 input({ key: "ok", action: "short" });
 await draw();
-assert.ok(!elements.has("band3"));
+assert.ok(!elements.has("spectrum"));
 assert.equal(elements.get("title").text, "Cafe");
 action = "unauthorized";
 await poll();
