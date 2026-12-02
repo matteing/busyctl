@@ -15,8 +15,8 @@ let input,
 const elements = new Map();
 const track = {
   id: "id",
-  name: "Café",
-  artist: "Artist",
+  name: "Café with a long title",
+  artist: "Artist with a long name",
   artwork_url: "fixture",
 };
 const ctx = vm.createContext({
@@ -98,23 +98,45 @@ async function draw() {
   await f();
 }
 await draw();
-assert.equal(elements.get("artist").text, "Idle");
+assert.equal(elements.get("artist").text, " ");
+assert.equal(elements.get("status").text, "Idle");
 action = "playing";
 await poll();
 await draw();
-assert.equal(elements.get("title").text, "Cafe");
+assert.equal(elements.get("title").text, "Cafe with a long title");
 assert.equal(elements.get("status").text, "Now playing");
+for (const [wait, titleRate, artistRate] of [
+  [0, 1500, 0],
+  [6000, 0, 0],
+  [3000, 0, 1500],
+  [6000, 0, 0],
+  [3000, 1500, 0],
+]) {
+  if (wait) {
+    now += wait;
+    await draw();
+  }
+  assert.equal(elements.get("title").scroll_rate, titleRate);
+  assert.equal(elements.get("artist").scroll_rate, artistRate);
+  assert.equal(elements.get("title").y, 0);
+  assert.equal(elements.get("artist").y, 7);
+}
 input({ key: "ok", action: "short" });
 await draw();
-assert.equal(elements.get("title").text, "Cafe - Artist");
+assert.equal(elements.has("title"), false);
+assert.equal(elements.has("artist"), false);
+assert.equal(elements.get("spectrum").y, 1);
 assert.equal(elements.get("spectrum").path, "animations/spectrum.anim");
 assert.equal(elements.get("spectrum").loop, true);
-assert.equal(elements.get("rearArtist").text, "Artist");
+assert.equal(elements.get("spectrum").section, "play0");
+now += 1000;
 assert.equal(next, null);
 action = "paused";
 await poll();
 await draw();
 assert.equal(elements.get("status").text, "Paused");
+assert.equal(elements.get("spectrum").section, "hold15");
+assert.equal(elements.get("spectrum").loop, false);
 assert.equal(next, null);
 for (const e of elements.values()) {
   if (e.type !== "xpmbitmap") continue;
@@ -133,7 +155,7 @@ assert.equal(sceneReads, 1);
 input({ key: "ok", action: "short" });
 await draw();
 assert.ok(!elements.has("spectrum"));
-assert.equal(elements.get("title").text, "Cafe");
+assert.equal(elements.get("title").text, "Cafe with a long title");
 action = "unauthorized";
 await poll();
 await draw();
@@ -147,7 +169,7 @@ assert.match(elements.get("artist").text, /DNS/);
 action = "playing";
 await poll();
 await draw();
-assert.equal(elements.get("title").text, "Cafe");
+assert.equal(elements.get("title").text, "Cafe with a long title");
 input({ key: "back", action: "short" });
 assert.equal(input, null);
 assert.equal(poll, null);

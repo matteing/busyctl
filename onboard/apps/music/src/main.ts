@@ -3,6 +3,7 @@ import fallback from "./fallback.json";
 import {
   covers,
   visualizer,
+  visualIds,
   validScene,
   type Element,
   type Scene,
@@ -43,6 +44,13 @@ const blankCover = {
   gray_cover: "0".repeat(1176),
 };
 let artworkStatus = "";
+let heldFrame = 0,
+  animationSince: number | undefined;
+function frameAt(now: number) {
+  return animationSince === undefined
+    ? heldFrame
+    : (heldFrame + Math.floor(((now - animationSince) * 15) / 1000)) % 90;
+}
 let pollTimer: number | undefined, drawTimer: number | undefined;
 
 function invalidate() {
@@ -93,18 +101,19 @@ async function draw() {
   if (closed || busy) return;
   busy = true;
   const token = revision,
-    mode = !!track && visual && playing && !issue,
+    mode = !!track && visual && !issue && !artworkStatus.startsWith("Art "),
     now = Date.now();
+  const frame = frameAt(now);
   let delay = 10000;
   try {
     if (previousVisual !== undefined && mode !== previousVisual) {
-      const ids = previousVisual ? ["spectrum", "gradient"] : ["artist"];
+      const ids = previousVisual ? visualIds : ["title", "artist"];
       await display("DELETE", { element_ids: ids });
       previousVisual = undefined;
       if (closed || token !== revision) return;
     }
     const elements: Element[] = [];
-    if (issue) {
+    if (issue || artworkStatus.startsWith("Art ")) {
       if (full)
         elements.push(
           ...covers(
@@ -113,7 +122,13 @@ async function draw() {
           ),
           text("title", track?.name || "Jam Music", 0, "#777777FF", false),
           {
-            ...text("artist", status, 7, "#999999FF", true),
+            ...text(
+              "artist",
+              issue ? status : artworkStatus,
+              7,
+              "#999999FF",
+              true,
+            ),
             scroll_rate: 500,
             scroll_repeat_delay: 700,
           },
@@ -123,17 +138,7 @@ async function draw() {
       if (full)
         elements.push(...covers(artReady ? scene : blankCover, !playing));
       if (mode) {
-        elements.push(...visualizer(scene), {
-          ...text(
-            "title",
-            track.name + " - " + track.artist,
-            0,
-            "#FFFFFFFF",
-            true,
-          ),
-          scroll_rate: 450,
-          scroll_repeat_delay: 750,
-        });
+        elements.push(...visualizer(scene, playing, frame));
       } else
         elements.push(
           text(
@@ -152,16 +157,11 @@ async function draw() {
           ),
         );
     } else if (full) {
+      // The CLI has no front composition until there is a track or an error.
       elements.push(
-        ...covers(fallback, false),
-        text("title", "Jam Music", 0, "#FFFFFFFF", false),
-        text(
-          "artist",
-          status === "Idle" ? "Idle" : "Connecting",
-          7,
-          "#A8A8A8FF",
-          false,
-        ),
+        ...covers(blankCover, true),
+        text("title", " ", 0, "#777777FF", false),
+        text("artist", " ", 7, "#505050FF", false),
       );
     }
     if (full)
@@ -180,28 +180,6 @@ async function draw() {
           width: 156,
         },
         {
-          id: "rearTitle",
-          type: "text",
-          display: "back",
-          x: 2,
-          y: 4,
-          width: 145,
-          font: "small",
-          text: track?.name || "Jam Music",
-          scroll_rate: 300,
-        },
-        {
-          id: "rearArtist",
-          type: "text",
-          display: "back",
-          x: 2,
-          y: 14,
-          width: 145,
-          font: "small",
-          text: track?.artist || " ",
-          scroll_rate: 300,
-        },
-        {
           id: "help",
           type: "text",
           display: "back",
@@ -212,6 +190,8 @@ async function draw() {
         },
       );
     if (elements.length) await display("POST", { priority: 100, elements });
+    heldFrame = frame;
+    animationSince = mode && playing ? Date.now() : undefined;
     previousVisual = mode;
     if (token === revision) {
       if (!mode && playing && track && !issue) {
@@ -293,17 +273,46 @@ async function poll() {
     ]);
     const changed = identity !== fingerprint;
     const activeNow = !!active;
-    const playbackChanged = activeNow !== playing;
+    let newScene = changed ? fallback : scene;
+    let ready = !changed && artReady;
+    let note = ready ? "" : "No artwork";
+    // Keep the existing complete scene on the display while preparing the next.
+    if (!ready && candidate.artwork_url) {
+      note = "Art unavailable";
+      try {
+        const asset = await get(
+          "bar-scene?track_id=" + encodeURIComponent(candidate.id),
+        );
+        if (asset.ok) {
+          const data = await asset.json();
+          if (validScene(data)) {
+            newScene = data;
+            ready = true;
+            note = "";
+          }
+        } else note = "Art HTTP " + asset.status;
+      } catch {
+        /* Retry at the metadata cadence. */
+      }
+    }
+    if (closed) return;
+    const redraw =
+      changed ||
+      activeNow !== playing ||
+      scene !== newScene ||
+      note !== artworkStatus;
     if (changed) {
       track = { ...candidate, name, artist };
       fingerprint = identity;
-      artReady = false;
-      scene = fallback;
       phase = 0;
-      artworkStatus = candidate.artwork_url ? "Loading art" : "No artwork";
+      heldFrame = 0;
+      animationSince = undefined;
     }
+    scene = newScene;
+    artReady = ready;
+    artworkStatus = note;
     playing = activeNow;
-    if (changed || playbackChanged) {
+    if (redraw) {
       deadline = 0;
       invalidate();
     }
@@ -315,29 +324,6 @@ async function poll() {
           : "Paused",
       delayed,
     );
-    if (!artReady && candidate.artwork_url) {
-      let note = "Art unavailable";
-      try {
-        const asset = await get(
-          "bar-scene?track_id=" + encodeURIComponent(candidate.id),
-        );
-        if (asset.ok) {
-          const data = await asset.json();
-          if (!closed && validScene(data)) {
-            scene = data;
-            artReady = true;
-            note = "";
-            invalidate();
-          }
-        } else note = "Art HTTP " + asset.status;
-      } catch {
-        /* Titles remain usable and the next snapshot retries artwork. */
-      }
-      if (!closed && artworkStatus !== note) {
-        artworkStatus = note;
-        invalidate();
-      }
-    }
   } catch (error) {
     const detail = String(error);
     if (/dns/i.test(detail)) failure = "Jam DNS failed - check Wi-Fi DNS";
