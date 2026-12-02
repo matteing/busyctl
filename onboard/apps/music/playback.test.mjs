@@ -50,7 +50,15 @@ const ctx = vm.createContext({
     if (url.includes("display/draw")) {
       const body = JSON.parse(req.body);
       for (const id of body.element_ids || []) assert.ok(elements.delete(id));
-      for (const e of body.elements || []) elements.set(e.id, e);
+      for (const e of body.elements || []) {
+        if (e.id === "spectrum" && e.loop)
+          assert.notEqual(
+            elements.get(e.id)?.loop,
+            false,
+            "resuming a stopped firmware timer requires a new player",
+          );
+        elements.set(e.id, e);
+      }
       draws++;
       return { ok: true };
     }
@@ -151,6 +159,10 @@ for (const e of elements.values()) {
     assert.equal(rgb.slice(2, 4), rgb.slice(4));
   }
 }
+action = "playing";
+await poll();
+await draw();
+assert.equal(elements.get("spectrum").section, "play15");
 assert.equal(sceneReads, 1);
 input({ key: "ok", action: "short" });
 await draw();

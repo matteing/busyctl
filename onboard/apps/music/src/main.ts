@@ -44,6 +44,7 @@ const blankCover = {
   gray_cover: "0".repeat(1176),
 };
 let artworkStatus = "";
+let hasNativePlayer = false;
 let heldFrame = 0,
   animationSince: number | undefined;
 function frameAt(now: number) {
@@ -107,10 +108,19 @@ async function draw() {
   let delay = 10000;
   try {
     if (previousVisual !== undefined && mode !== previousVisual) {
-      const ids = previousVisual ? visualIds : ["title", "artist"];
+      const ids = previousVisual
+        ? visualIds.filter((id) => id !== "spectrum" || hasNativePlayer)
+        : ["title", "artist"];
       await display("DELETE", { element_ids: ids });
+      hasNativePlayer = false;
       previousVisual = undefined;
       if (closed || token !== revision) return;
+    }
+    // Firmware pauses its native timer at the end of a held section. A new
+    // player starts the resumed section without waking the bar while paused.
+    if (hasNativePlayer && mode && playing && animationSince === undefined) {
+      await display("DELETE", { element_ids: ["spectrum"] });
+      hasNativePlayer = false;
     }
     const elements: Element[] = [];
     if (issue || artworkStatus.startsWith("Art ")) {
@@ -190,6 +200,7 @@ async function draw() {
         },
       );
     if (elements.length) await display("POST", { priority: 100, elements });
+    hasNativePlayer = mode;
     heldFrame = frame;
     animationSince = mode && playing ? Date.now() : undefined;
     previousVisual = mode;
