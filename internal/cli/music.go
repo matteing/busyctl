@@ -10,7 +10,7 @@ func newAppleMusicCommand(device *deviceFlags, defaults applemusic.Config, run A
 	command := &cobra.Command{
 		Use:     "music",
 		Aliases: []string{"apple-music", "applemusic"},
-		Short:   "Show Apple Music now-playing on the BUSY Bar",
+		Short:   "Show Apple Music now-playing from Jam on the BUSY Bar",
 		Args:    cobra.NoArgs,
 		Example: "  busyctl music\n  busyctl music --view visualizer",
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -25,7 +25,6 @@ func newAppleMusicCommand(device *deviceFlags, defaults applemusic.Config, run A
 		},
 	}
 	flags := command.Flags()
-	flags.StringVar(&config.Source, "source", defaults.Source, "now-playing JSON endpoint")
 	flags.StringVar(&config.View, "view", defaults.View, "view to display: titles or visualizer")
 	_ = command.RegisterFlagCompletionFunc("view", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return []string{applemusic.ViewTitles, applemusic.ViewVisualizer}, cobra.ShellCompDirectiveNoFileComp

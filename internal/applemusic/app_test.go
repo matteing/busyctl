@@ -7,8 +7,10 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	barapi "github.com/matteing/busyctl/internal/busybar"
@@ -252,7 +254,7 @@ func TestPrepareTrackStagesInactiveBankWithoutClearing(t *testing.T) {
 
 	device := &fakeBar{}
 	app := application{bar: device, scene: sceneText, assetBank: 0}
-	track := &Track{CoverURL: server.URL}
+	track := &Track{ArtworkURL: server.URL}
 	if err := app.prepareTrack(context.Background(), track); err != nil {
 		t.Fatal(err)
 	}
@@ -277,5 +279,48 @@ func TestCleanText(t *testing.T) {
 	t.Parallel()
 	if got := cleanText("Beyoncé — déjà vu… 🎵"); got != "Beyonce - deja vu... ?" {
 		t.Fatalf("cleanText = %q", got)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestJamSnapshot(t *testing.T) {
+	const track = `{"id":"1","name":"Song","artist":"Artist","album":"Album","artwork_url":"https://example.test/{w}x{h}.{f}"}`
+	for _, tc := range []struct {
+		name, playback, recent string
+		playing                bool
+	}{
+		{"active", `{"track":` + track + `}`, "[]", true},
+		{"idle", "null", "[" + track + "]", false},
+		{"empty", "null", "[]", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := sourceClient{key: "reader", http: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.String() != "https://jam.matteing.com/v1/music/snapshot" || r.Header.Get("Authorization") != "Bearer reader" {
+					t.Fatal("incorrect Jam request")
+				}
+				body := `{"current":{"playback":` + tc.playback + `},"recent":{"tracks":` + tc.recent + `}}`
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}}
+			got, err := client.fetch(context.Background())
+			if err != nil || got.IsPlaying != tc.playing {
+				t.Fatalf("snapshot = %+v, error = %v", got, err)
+			}
+			item := got.Track
+			if tc.name == "idle" && len(got.RecentTracks) == 1 {
+				item = &got.RecentTracks[0]
+			}
+			if tc.name == "empty" {
+				if item != nil || len(got.RecentTracks) != 0 {
+					t.Fatal("expected empty snapshot")
+				}
+				return
+			}
+			if item == nil || item.Name != "Song" || item.Artist != "Artist" || item.cover() != "https://example.test/96x96.jpg" {
+				t.Fatalf("track = %+v", item)
+			}
+		})
 	}
 }

@@ -40,6 +40,10 @@ func PrepareArtwork(rawURL string, size int) (Artwork, error) {
 		return Artwork{}, fmt.Errorf("invalid artwork size %d", size)
 	}
 
+	if rawURL == "" {
+		return prepareCover(image.NewRGBA(image.Rect(0, 0, size, size)), size)
+	}
+
 	request, err := http.NewRequest(http.MethodGet, rawURL, nil)
 	if err != nil {
 		return Artwork{}, fmt.Errorf("create artwork request: %w", err)
@@ -74,6 +78,10 @@ func PrepareArtwork(rawURL string, size int) (Artwork, error) {
 		return Artwork{}, fmt.Errorf("decode artwork: %w", err)
 	}
 
+	return prepareCover(source, size)
+}
+
+func prepareCover(source image.Image, size int) (Artwork, error) {
 	colorImage := cropAndScale(source, size)
 	applySquircleMask(colorImage)
 	colorPNG, err := encodePNG(colorImage)

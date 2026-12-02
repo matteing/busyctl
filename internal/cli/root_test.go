@@ -219,6 +219,7 @@ func TestAppleMusicDefaultsReachRunner(t *testing.T) {
 }
 
 func TestAppleMusicFlagsAndEnvironmentReachRunner(t *testing.T) {
+	t.Setenv("STRAWBERRY_MUSIC_KEY", "music-reader")
 	t.Setenv("BUSYBAR_HOST", "busybar.local")
 	t.Setenv("BUSYBAR_TOKEN", "from-environment")
 	var captured applemusic.Config
@@ -232,7 +233,6 @@ func TestAppleMusicFlagsAndEnvironmentReachRunner(t *testing.T) {
 		"--token", "from-flag",
 		"--priority", "42",
 		"--keep-display",
-		"--source", "https://example.test/playing",
 		"--view", applemusic.ViewVisualizer,
 	})
 	if err := command.ExecuteContext(context.Background()); err != nil {
@@ -241,7 +241,7 @@ func TestAppleMusicFlagsAndEnvironmentReachRunner(t *testing.T) {
 	want := applemusic.Config{
 		Host:        "192.0.2.25",
 		Token:       "from-flag",
-		Source:      "https://example.test/playing",
+		MusicKey:    "music-reader",
 		Priority:    42,
 		KeepDisplay: true,
 		View:        applemusic.ViewVisualizer,
@@ -283,9 +283,10 @@ func TestAppleMusicEnvironmentDefaultsStaySecret(t *testing.T) {
 
 func TestInvalidAppleMusicInputNeverRuns(t *testing.T) {
 	for name, args := range map[string][]string{
-		"view":        {"music", "--view", "both"},
-		"positionals": {"music", "unexpected"},
-		"unknown":     {"not-an-app"},
+		"view":            {"music", "--view", "both"},
+		"positionals":     {"music", "unexpected"},
+		"source override": {"music", "--source", "https://example.test"},
+		"unknown":         {"not-an-app"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			called := false

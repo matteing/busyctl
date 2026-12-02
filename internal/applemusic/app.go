@@ -3,7 +3,9 @@ package applemusic
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -14,19 +16,19 @@ import (
 )
 
 const (
-	ApplicationID = "busybar_apple_music"
-	defaultSource = "https://matteing.com/api/now-playing"
-	displayWidth  = 72
-	displayHeight = 16
-	outerPadding  = 1
-	artworkSize   = displayHeight - 2*outerPadding
-	artworkX      = outerPadding
-	artworkY      = outerPadding
-	contentX      = artworkX + artworkSize + 1
-	contentY      = outerPadding
-	contentWidth  = displayWidth - contentX - outerPadding
-	contentHeight = displayHeight - 2*outerPadding
-	textWidth     = contentWidth
+	ApplicationID  = "busybar_apple_music"
+	jamSnapshotURL = "https://jam.matteing.com/v1/music/snapshot"
+	displayWidth   = 72
+	displayHeight  = 16
+	outerPadding   = 1
+	artworkSize    = displayHeight - 2*outerPadding
+	artworkX       = outerPadding
+	artworkY       = outerPadding
+	contentX       = artworkX + artworkSize + 1
+	contentY       = outerPadding
+	contentWidth   = displayWidth - contentX - outerPadding
+	contentHeight  = displayHeight - 2*outerPadding
+	textWidth      = contentWidth
 	// The small font has two blank rows above its visible glyphs. Explicit
 	// top-left origins keep the visible two-line block centered without relying
 	// on firmware-specific vertical anchor calculations.
@@ -51,7 +53,7 @@ const (
 type Config struct {
 	Host        string
 	Token       string
-	Source      string
+	MusicKey    string
 	Priority    int
 	KeepDisplay bool
 	View        string
@@ -64,7 +66,7 @@ func DefaultConfig() Config {
 	return Config{
 		Host:     envOr("BUSYBAR_HOST", "10.0.4.20"),
 		Token:    envOr("BUSYBAR_TOKEN", ""),
-		Source:   defaultSource,
+		MusicKey: envOr("STRAWBERRY_MUSIC_KEY", ""),
 		Priority: 100,
 		View:     ViewTitles,
 	}
@@ -83,38 +85,26 @@ func (config Config) Validate() error {
 type options struct {
 	host        string
 	token       string
-	source      string
 	priority    int
 	keepDisplay bool
 	view        scene
 }
 
 type Track struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Title       string `json:"title"`
-	Artist      string `json:"artist"`
-	ArtistName  string `json:"artistName"`
-	CoverURL    string `json:"coverUrl"`
-	HQCoverURL  string `json:"hqCoverUrl"`
-	ArtworkURL  string `json:"artworkUrl"`
-	AlbumArtURL string `json:"albumArtUrl"`
-	Album       *Album `json:"album"`
-}
-
-type Album struct {
-	CoverURL   string `json:"coverUrl"`
-	HQCoverURL string `json:"hqCoverUrl"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Artist     string `json:"artist"`
+	ArtworkURL string `json:"artwork_url"`
 }
 
 type snapshot struct {
-	Track        *Track  `json:"track"`
-	IsPlaying    bool    `json:"isPlaying"`
-	RecentAlbums []Track `json:"recentAlbums"`
+	Track        *Track
+	IsPlaying    bool
+	RecentTracks []Track
 }
 
 type sourceClient struct {
-	url  string
+	key  string
 	http *http.Client
 }
 
@@ -166,10 +156,12 @@ func Run(ctx context.Context, config Config) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
+	if config.MusicKey == "" {
+		return errors.New("set STRAWBERRY_MUSIC_KEY to a Jam music reader key")
+	}
 	opts := options{
 		host:        config.Host,
 		token:       config.Token,
-		source:      config.Source,
 		priority:    config.Priority,
 		keepDisplay: config.KeepDisplay,
 	}
@@ -191,8 +183,8 @@ func Run(ctx context.Context, config Config) error {
 		bar:     device,
 		scene:   opts.view,
 		source: sourceClient{
-			url:  opts.source,
-			http: &http.Client{Timeout: 10 * time.Second},
+			key:  config.MusicKey,
+			http: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		},
 	}
 	if !opts.keepDisplay {
@@ -292,11 +284,12 @@ func (a *application) applySnapshot(ctx context.Context, value snapshot) error {
 	if !value.IsPlaying && a.track != nil {
 		candidate = nil
 	}
-	if candidate == nil && a.track == nil && len(value.RecentAlbums) != 0 {
-		candidate = &value.RecentAlbums[0]
+	if candidate == nil && a.track == nil && len(value.RecentTracks) != 0 {
+		candidate = &value.RecentTracks[0]
 	}
 	if candidate != nil {
-		candidate.normalize()
+		candidate.Name = cleanText(candidate.Name)
+		candidate.Artist = cleanText(candidate.Artist)
 		if candidate.Name == "" && candidate.Artist == "" {
 			candidate = nil
 		}
@@ -487,10 +480,11 @@ func (a *application) draw(ctx context.Context, elements []barapi.Element) error
 
 func (s sourceClient) fetch(ctx context.Context) (snapshot, error) {
 	var result snapshot
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, jamSnapshotURL, nil)
 	if err != nil {
 		return result, err
 	}
+	request.Header.Set("Authorization", "Bearer "+s.key)
 	response, err := s.http.Do(request)
 	if err != nil {
 		return result, fmt.Errorf("fetch now playing: %w", err)
@@ -499,35 +493,33 @@ func (s sourceClient) fetch(ctx context.Context) (snapshot, error) {
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return result, fmt.Errorf("fetch now playing: server returned %s", response.Status)
 	}
-	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+	var payload struct {
+		Current *struct {
+			Playback *struct {
+				Track *Track `json:"track"`
+			} `json:"playback"`
+		} `json:"current"`
+		Recent *struct {
+			Tracks []Track `json:"tracks"`
+		} `json:"recent"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&payload); err != nil {
 		return result, fmt.Errorf("decode now playing: %w", err)
 	}
+	if payload.Current == nil || payload.Recent == nil {
+		return result, errors.New("invalid Jam music snapshot")
+	}
+	if playback := payload.Current.Playback; playback != nil && playback.Track != nil {
+		result.Track = playback.Track
+		result.IsPlaying = true
+	}
+	result.RecentTracks = payload.Recent.Tracks
 	return result, nil
 }
 
-func (t *Track) normalize() {
-	if t.Name == "" {
-		t.Name = t.Title
-	}
-	if t.Artist == "" {
-		t.Artist = t.ArtistName
-	}
-	t.Name = cleanText(t.Name)
-	t.Artist = cleanText(t.Artist)
-}
+var artworkTemplate = strings.NewReplacer("{w}", "96", "{h}", "96", "{f}", "jpg", "{c}", "bb")
 
-func (t *Track) cover() string {
-	candidates := []string{t.HQCoverURL, t.CoverURL, t.ArtworkURL, t.AlbumArtURL}
-	if t.Album != nil {
-		candidates = append(candidates, t.Album.HQCoverURL, t.Album.CoverURL)
-	}
-	for _, candidate := range candidates {
-		if strings.TrimSpace(candidate) != "" {
-			return candidate
-		}
-	}
-	return ""
-}
+func (t *Track) cover() string { return artworkTemplate.Replace(t.ArtworkURL) }
 
 func fingerprint(track *Track) string {
 	return track.ID + "\x00" + track.Name + "\x00" + track.Artist + "\x00" + track.cover()

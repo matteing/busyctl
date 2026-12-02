@@ -32,7 +32,7 @@ go install github.com/matteing/busyctl/cmd/busyctl@latest
 
 ## Apple Music
 
-USB uses `10.0.4.20` by default:
+Set `STRAWBERRY_MUSIC_KEY` to a Jam API key scoped to `music:public:read`. USB uses `10.0.4.20` by default:
 
 ```sh
 busyctl music
@@ -58,7 +58,7 @@ For Wi-Fi:
 busyctl --host 192.168.1.50 --token 1234 music
 ```
 
-The process polls `https://matteing.com/api/now-playing` every ten seconds. Use `--source` to override that endpoint. `BUSYBAR_HOST` and `BUSYBAR_TOKEN` provide equivalent environment configuration.
+The display polls Jam’s Strawberry music snapshot at `https://jam.matteing.com/v1/music/snapshot` every ten seconds. `BUSYBAR_HOST` and `BUSYBAR_TOKEN` provide equivalent environment configuration.
 
 Press Ctrl+C to stop. Use `--keep-display` to retain the final frame. Run `busyctl --help` or `busyctl music --help` for every option.
 
