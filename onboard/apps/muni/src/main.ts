@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { boardRows, type Board, type Element } from "./board";
+import { tripLabel, boardRows, type Board, type Element } from "./board";
 declare function listen(
   kind: "input",
   handler: (event: { key: string; action?: string; delta?: number }) => void,
@@ -56,6 +56,12 @@ async function render() {
     const { elements, pulsing } = board
       ? boardRows(board, now, now - started, direction === "home")
       : { elements: [] as Element[], pulsing: false };
+    if (
+      !elements.length &&
+      key &&
+      (status === "Loading" || status === "To " + destination())
+    )
+      elements.push(tripLabel(direction === "home"));
     if (!elements.length)
       elements.push({
         id: "notice",
@@ -67,25 +73,12 @@ async function render() {
         text: board ? "No metro legs" : status,
       });
     for (const element of elements) element.z_index = 10;
-    elements.push({
-      id: "background",
-      type: "image",
-      path:
-        "images/" +
-        direction +
-        (elements.some((e) => e.id === "route-1")
-          ? "-board.png"
-          : "-single.png"),
-      x: 0,
-      y: 0,
-      z_index: 0,
-    });
     if (now < transitionUntil)
       elements.push({
         id: "trip-" + direction,
         type: "animation",
-        path: "animations/" + direction + ".anim",
-        x: 0,
+        path: "animations/fade.anim",
+        x: 34,
         y: 0,
         z_index: 100,
         loop: false,
@@ -96,7 +89,7 @@ async function render() {
         type: "text",
         display: "back",
         x: 2,
-        y: 16,
+        y: 7,
         width: 148,
         font: "small",
         text: "To " + destination(),
@@ -106,7 +99,7 @@ async function render() {
         type: "text",
         display: "back",
         x: 2,
-        y: 34,
+        y: 58,
         width: 148,
         font: "small",
         text: hint,
@@ -202,6 +195,7 @@ async function refresh() {
       )
     )
       throw Error("Invalid board");
+    if (selection && !board) transitionUntil = Date.now() + 320;
     board = next;
     notice("", "Wheel: trip   OK: refresh");
   } catch {
@@ -219,7 +213,7 @@ const unbind = listen("input", (e) => {
       selection++;
       board = undefined;
       commuteId = "";
-      transitionUntil = Date.now() + 1000;
+      transitionUntil = 0;
       notice(
         key ? "To " + destination() : "Set Jam key",
         key ? "Loading arrivals" : "Add a Muni reader key in app settings",
