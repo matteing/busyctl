@@ -12,6 +12,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    working-directory: busyctl
+
 jobs:
   release:
     name: Publish release
@@ -24,11 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+      - uses: jdx/mise-action@v3
 
       - name: Validate semantic version tag
         shell: bash
@@ -38,17 +38,20 @@ jobs:
             exit 1
           fi
 
-      - name: Test
-        run: go test ./...
+      - name: Verify matching Go module tag
+        run: test "$(git rev-list -n 1 "busyctl/${GITHUB_REF_NAME}")" = "$(git rev-parse HEAD)"
 
-      - name: Vet
-        run: go vet ./...
+      - name: Check CLI and build all onboard packages
+        working-directory: .
+        run: mise run check
 
       - name: Build and publish archives
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"
+          workdir: busyctl
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}

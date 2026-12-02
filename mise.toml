@@ -1,14 +1,43 @@
 [tools]
 go = "1.26.5"
+node = "24.19.0"
 
 [tasks.build]
-description = "Build busyctl"
+description = "Build the host CLI"
+dir = "busyctl"
 run = ["mkdir -p bin", "go build -trimpath -o bin/busyctl ./cmd/busyctl"]
 
 [tasks.test]
-description = "Run the test suite"
+dir = "busyctl"
 run = "go test ./..."
 
-[tasks.check]
-description = "Run tests and static analysis"
+[tasks."cli:check"]
+dir = "busyctl"
 run = ["go test ./...", "go vet ./..."]
+
+[tasks."onboard:setup"]
+dir = "onboard"
+run = "npm ci"
+
+[tasks."onboard:check"]
+depends = ["onboard:setup"]
+dir = "onboard"
+run = "npm run check"
+
+[tasks.check]
+depends = ["cli:check", "onboard:check"]
+
+[tasks."onboard:sim"]
+run = "sh onboard/tools/simulator.sh"
+
+[tasks."onboard:new"]
+run = "node onboard/tools/apps.mjs new"
+
+[tasks."onboard:dev"]
+run = "node onboard/tools/apps.mjs dev"
+
+[tasks."onboard:pack"]
+run = "node onboard/tools/apps.mjs pack"
+
+[tasks."onboard:deploy"]
+run = "node onboard/tools/apps.mjs deploy"

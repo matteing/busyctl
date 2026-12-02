@@ -1,0 +1,17 @@
+{
+  "name": "busyctl-onboard",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "npm run typecheck --workspaces && npm run build --workspaces"
+  },
+  "devDependencies": {
+    "@busy-app/cli": "0.6.0",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "vite": "8.1.7"
+  }
+}

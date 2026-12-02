@@ -1,2 +1,8 @@
 /bin/
 /dist/
+/busyctl/bin/
+/busyctl/dist/
+/onboard/node_modules/
+/onboard/apps/*/dist/
+/onboard/.cache/
+/onboard/apps/*/node_modules/

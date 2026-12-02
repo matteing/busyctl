@@ -18,7 +18,7 @@ geometry, alpha details, and the acceptance contract.
 1. Start the repo-local emulator in the foreground.
 2. Verify `/api/version` and require `/api/_mirror` to report
    `"enabled":false` before any draw.
-3. Build `./cmd/busyctl` from the current tree into a fresh temporary directory.
+3. Build `./busyctl/cmd/busyctl` from the current tree into a fresh temporary directory.
 4. Use a fresh `BUSYCTL_INSTANCE_DIR`, `BUSYBAR_TOKEN=`, localhost fixtures,
    and `--keep-display`. Never take over or stop the user's live busyctl app.
 5. Wait for connected/ready output and a complete refresh. For animation,
@@ -61,7 +61,7 @@ Run:
 
 ```sh
 .agents/skills/busybar-screenshots/scripts/product_shot.sh \
-  prepare /tmp/busybar-full.png docs/screenshots/APP.png
+  prepare /tmp/busybar-full.png busyctl/docs/screenshots/APP.png
 ```
 
 The tool enforces the exact crop and historical transparency algorithm, then
@@ -73,10 +73,10 @@ Run programmatic verification and generate a checkerboard QA image:
 
 ```sh
 .agents/skills/busybar-screenshots/scripts/product_shot.sh \
-  verify docs/screenshots/APP.png
+  verify busyctl/docs/screenshots/APP.png
 
 .agents/skills/busybar-screenshots/scripts/product_shot.sh \
-  checkerboard /tmp/busybar-screenshot-qa.png docs/screenshots/APP.png
+  checkerboard /tmp/busybar-screenshot-qa.png busyctl/docs/screenshots/APP.png
 ```
 
 Inspect both the final PNG and checkerboard at original size. Require:
@@ -92,7 +92,7 @@ browser or emulator version changed. Do not silently accept geometry drift.
 
 ## Update the README
 
-Store lowercase kebab-case assets in `docs/screenshots/` and use centered markup:
+Store lowercase kebab-case assets in `busyctl/docs/screenshots/` and use centered markup:
 
 ```html
 <p align="center">

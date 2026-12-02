@@ -9,7 +9,7 @@
 
 ## Artifact contract
 
-- Path: `docs/screenshots/<lowercase-kebab>.png`
+- Path: `busyctl/docs/screenshots/<lowercase-kebab>.png`
 - Format: PNG, RGBA, exactly 520x180
 - Content: rendered emulator shell and knobs, not the raw matrix
 - Alpha bbox: `(38, 19, 482, 171)` with right/bottom exclusive
@@ -44,7 +44,7 @@ Example setup:
 ```sh
 capture_root="$(mktemp -d /tmp/busybar-shot.XXXXXX)"
 mkdir "$capture_root/instance"
-go build -o "$capture_root/busyctl" ./cmd/busyctl
+go -C busyctl build -o "$capture_root/busyctl" ./cmd/busyctl
 ```
 
 ## Canonical Muni frame
