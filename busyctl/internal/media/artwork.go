@@ -53,7 +53,15 @@ func PrepareArtwork(rawURL string, size int) (Artwork, error) {
 		return Artwork{}, fmt.Errorf("download artwork: server returned %s", response.Status)
 	}
 
-	payload, err := io.ReadAll(io.LimitReader(response.Body, maxArtworkBytes+1))
+	return PrepareArtworkFromReader(response.Body, size)
+}
+
+// PrepareArtworkFromReader applies the host renderer to an already opened cover.
+func PrepareArtworkFromReader(reader io.Reader, size int) (Artwork, error) {
+	if size <= 0 {
+		return Artwork{}, fmt.Errorf("invalid artwork size %d", size)
+	}
+	payload, err := io.ReadAll(io.LimitReader(reader, maxArtworkBytes+1))
 	if err != nil {
 		return Artwork{}, fmt.Errorf("read artwork: %w", err)
 	}
