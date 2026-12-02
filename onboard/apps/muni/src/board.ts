@@ -28,7 +28,12 @@ function short(value: string, station: boolean) {
     if (lower.includes(name)) return label;
   return Array.from(value.trim()).slice(0, 10).join("");
 }
-export function boardRows(board: Board, now: number, elapsed: number) {
+export function boardRows(
+  board: Board,
+  now: number,
+  elapsed: number,
+  home = false,
+) {
   const legs = board.legs.filter((l) => /^[JKLMNT]$/.test(l.route)).slice(0, 2);
   const elements: Element[] = [];
   let pulsing = false;
@@ -78,7 +83,7 @@ export function boardRows(board: Board, now: number, elapsed: number) {
         width: 43,
         align: "mid_left",
         font: "small",
-        color: "#8FE3C7FF",
+        color: home ? "#F0CBEEFF" : "#AEF1DDFF",
         text: label,
         display: "front",
       },
@@ -89,7 +94,8 @@ export function boardRows(board: Board, now: number, elapsed: number) {
         y,
         align: "mid_right",
         font: "small",
-        color: "#FFF4D6" + ("0" + alpha.toString(16)).slice(-2),
+        color:
+          (home ? "#FFD8BA" : "#FFF4C8") + ("0" + alpha.toString(16)).slice(-2),
         text: eta,
         display: "front",
       },
