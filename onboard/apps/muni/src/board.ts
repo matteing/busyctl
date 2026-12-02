@@ -8,45 +8,46 @@ export type Leg = {
 };
 export type Board = { id: string; label: string; legs: Leg[] };
 export type Element = Record<string, unknown> & { id: string };
-export function tripLabel(home: boolean): Element {
-  return {
-    id: "trip-name",
-    type: "text",
-    font: "small",
-    display: "front",
-    x: 2,
-    y: 8,
-    align: "mid_left",
-    text: home ? "Home" : "Work",
-    color: home ? "#C5B6D3FF" : "#ADD3C7FF",
-  };
+const stations = {
+  folsom: "Folsom",
+  ucsf: "UCSF",
+  "4th st & king": "4th/King",
+  "king st & 4th": "4th/King",
+};
+const directions = {
+  "ocean beach": "Ocean Beach",
+  caltrain: "Caltrain",
+  chinatown: "Chinatown",
+  sunnydale: "Sunnydale",
+};
+function short(value: string, station: boolean) {
+  const lower = value.toLowerCase();
+  for (const [name, label] of Object.entries(
+    station ? { ...stations, ...directions } : directions,
+  ))
+    if (lower.includes(name)) return label;
+  return Array.from(value.trim()).slice(0, 10).join("");
 }
-export function boardRows(
-  board: Board,
-  now: number,
-  elapsed: number,
-  home = false,
-) {
+export function boardRows(board: Board, now: number, elapsed: number) {
   const legs = board.legs.filter((l) => /^[JKLMNT]$/.test(l.route)).slice(0, 2);
   const elements: Element[] = [];
-  if (legs.length) elements.push(tripLabel(home));
   let pulsing = false;
   legs.forEach((leg, i) => {
     const y = legs.length === 1 ? 8 : 4 + i * 8;
     const age = now - Date.parse(leg.last_success_at || "");
-    let eta = "-",
-      state = "No upcoming arrivals",
+    let eta = "Zzz",
+      label = short(leg.stop, true),
       alpha = 255;
-    if (leg.status === "waiting") state = "Waiting for feed";
+    if (leg.status === "waiting") eta = "…";
     else if (leg.status !== "live" || !Number.isFinite(age) || age >= 45000)
-      state = "Feed delayed";
+      eta = "old";
     else {
       const next = leg.arrivals
         .map((a) => Date.parse(a.predicted_at))
         .find((t) => t > now);
       if (next !== undefined) {
         const mins = Math.floor((next - now) / 60000);
-        state = "";
+        label = short(leg.direction, false);
         eta = mins === 0 ? "Now" : mins > 99 ? "99+" : mins + "m";
         if (mins === 0) {
           pulsing = true;
@@ -63,29 +64,23 @@ export function boardRows(
       {
         id: "route-" + i,
         type: "image",
-        x: 36,
+        x: 1,
         y,
         align: "mid_left",
         path: "images/" + leg.route.toLowerCase() + "-badge.png",
         display: "front",
       },
       {
-        id: "leg-detail-" + i,
+        id: "destination-" + i,
         type: "text",
-        display: "back",
+        x: 10,
+        y,
+        width: 43,
+        align: "mid_left",
         font: "small",
-        x: 2,
-        y: 25 + i * 14,
-        width: 150,
-        text:
-          leg.route +
-          "  " +
-          leg.stop +
-          " / " +
-          leg.direction +
-          (state ? " / " + state : ""),
-        scroll_rate: 240,
-        scroll_repeat_delay: 1200,
+        color: "#8FE3C7FF",
+        text: label,
+        display: "front",
       },
       {
         id: "eta-" + i,
@@ -94,9 +89,7 @@ export function boardRows(
         y,
         align: "mid_right",
         font: "small",
-        color:
-          (eta === "-" ? "#737B80" : "#F0EEE8") +
-          ("0" + alpha.toString(16)).slice(-2),
+        color: "#FFF4D6" + ("0" + alpha.toString(16)).slice(-2),
         text: eta,
         display: "front",
       },

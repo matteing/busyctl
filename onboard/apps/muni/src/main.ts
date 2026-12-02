@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { tripLabel, boardRows, type Board, type Element } from "./board";
+import { boardRows, type Board, type Element } from "./board";
 declare function listen(
   kind: "input",
   handler: (event: { key: string; action?: string; delta?: number }) => void,
@@ -21,8 +21,7 @@ const displayed = new Map<string, string>();
 let dirty = false;
 const started = Date.now();
 let directoryCache: Commute[] | undefined;
-let selection = 0,
-  transitionUntil = 0;
+let selection = 0;
 const destination = () => (direction === "work" ? "Work" : "Home");
 function notice(title: string, detail: string) {
   status = title;
@@ -54,14 +53,8 @@ async function render() {
   try {
     const now = Date.now();
     const { elements, pulsing } = board
-      ? boardRows(board, now, now - started, direction === "home")
+      ? boardRows(board, now, now - started)
       : { elements: [] as Element[], pulsing: false };
-    if (
-      !elements.length &&
-      key &&
-      (status === "Loading" || status === "To " + destination())
-    )
-      elements.push(tripLabel(direction === "home"));
     if (!elements.length)
       elements.push({
         id: "notice",
@@ -72,24 +65,13 @@ async function render() {
         align: "center",
         text: board ? "No metro legs" : status,
       });
-    for (const element of elements) element.z_index = 10;
-    if (now < transitionUntil)
-      elements.push({
-        id: "trip-" + direction,
-        type: "animation",
-        path: "animations/fade.anim",
-        x: 34,
-        y: 0,
-        z_index: 100,
-        loop: false,
-      });
     elements.push(
       {
         id: "commute",
         type: "text",
         display: "back",
         x: 2,
-        y: 7,
+        y: 16,
         width: 148,
         font: "small",
         text: "To " + destination(),
@@ -99,7 +81,7 @@ async function render() {
         type: "text",
         display: "back",
         x: 2,
-        y: 58,
+        y: 34,
         width: 148,
         font: "small",
         text: hint,
@@ -121,8 +103,6 @@ async function render() {
       for (const e of changed) displayed.set(e.id, JSON.stringify(e));
     }
     delay = pulsing ? 100 : 1000;
-    if (now < transitionUntil)
-      delay = Math.min(delay, Math.max(20, transitionUntil - now));
   } catch {
     delay = 1000;
   } finally {
@@ -195,7 +175,6 @@ async function refresh() {
       )
     )
       throw Error("Invalid board");
-    if (selection && !board) transitionUntil = Date.now() + 320;
     board = next;
     notice("", "Wheel: trip   OK: refresh");
   } catch {
@@ -213,7 +192,6 @@ const unbind = listen("input", (e) => {
       selection++;
       board = undefined;
       commuteId = "";
-      transitionUntil = 0;
       notice(
         key ? "To " + destination() : "Set Jam key",
         key ? "Loading arrivals" : "Add a Muni reader key in app settings",
