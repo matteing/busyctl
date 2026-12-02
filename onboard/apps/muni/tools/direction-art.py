@@ -1,10 +1,10 @@
-"""Build the Muni icons, route discs and native departure fade."""
+"""Build the Muni icons and shaded route discs."""
 from pathlib import Path
 import struct
 import zlib
 
 src = Path(__file__).resolve().parents[1] / "src"
-(src / "animations").mkdir(exist_ok=True)
+
 def chunk(key, data):
     return struct.pack(">I",len(data))+key+data+struct.pack(">I",zlib.crc32(key+data))
 
@@ -18,19 +18,6 @@ def write_png(path, pixels, grayscale=False):
 def tinted(color, intensity):
     return tuple(min(255,round(v*intensity)) for v in color)+(255,)
 
-
-# Fade in only the arrivals, leaving the selected direction steady.
-width, height = 38, 16
-frames = []
-for alpha in (200, 151, 100, 58, 26, 7, 0):
-    raw = bytes((0, 0, 0, alpha)) * width * height
-    frames.append(struct.pack("<BHH", 0x10, 0, len(raw)) + raw)
-payload = b"".join(frames)
-fmt = "<8s4B2H2B4I"
-section = struct.pack("<III", 0, len(frames)-1, struct.calcsize(fmt)+20) + b"default\0"
-header = struct.pack(fmt, b"bicycle1", 0, width, height, 2, 0, width*height*4, 24, 0,
-                     len(section), len(payload), 1, len(frames))
-(src/"animations/fade.anim").write_bytes(header + section + payload)
 
 # Rounded enamel line discs. The wider N leaves negative space at 1× scale.
 lines = {
