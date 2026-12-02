@@ -295,7 +295,12 @@ async function poll() {
       invalidate();
     }
     message(playing ? "Now playing" : "Paused");
-  } catch {
+  } catch (error) {
+    const detail = String(error);
+    if (/dns/i.test(detail)) failure = "Jam DNS failed - check Wi-Fi DNS";
+    else if (/tls|certificate/i.test(detail))
+      failure = "Jam TLS connection failed";
+    else if (/timeout/i.test(detail)) failure = "Jam connection timed out";
     message(failure, true);
   } finally {
     polling = false;

@@ -1,0 +1,162 @@
+import vm from "node:vm";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+const root = fileURLToPath(new URL("./", import.meta.url));
+const scene = JSON.parse(fs.readFileSync(root + "src/fallback.json"));
+let input,
+  poll,
+  next,
+  action = "waiting",
+  frame,
+  now = 1000,
+  sceneReads = 0,
+  draws = 0;
+const elements = new Map();
+const track = {
+  id: "id",
+  name: "Café",
+  artist: "Artist",
+  artwork_url: "fixture",
+};
+const ctx = vm.createContext({
+  Date: { now: () => now },
+  listen: (_, f) => {
+    input = f;
+    return () => {
+      input = null;
+    };
+  },
+  setTimeout: (f) => {
+    next = f;
+    return 1;
+  },
+  clearTimeout: () => {
+    next = null;
+  },
+  setInterval: (f) => {
+    poll = f;
+    return 2;
+  },
+  clearInterval: () => {
+    poll = null;
+  },
+  fetch: async (url, req) => {
+    if (url.includes("apps/settings"))
+      return {
+        ok: true,
+        json: async () => ({ values: { jam_reader_key: "test" } }),
+      };
+    if (url.includes("display/draw")) {
+      const body = JSON.parse(req.body);
+      for (const id of body.element_ids || []) assert.ok(elements.delete(id));
+      for (const e of body.elements || []) elements.set(e.id, e);
+      draws++;
+      return { ok: true };
+    }
+    assert.equal(req.headers.Authorization, "Bearer test");
+    if (url.includes("/snapshot?")) {
+      if (action === "dns") throw new TypeError("DNS timeout");
+      if (action === "unauthorized") return { ok: false, status: 401 };
+      return {
+        ok: true,
+        json: async () => ({
+          current: { playback: action === "playing" ? { track } : null },
+          recent: { tracks: action === "waiting" ? [] : [track] },
+        }),
+      };
+    }
+    assert.ok(url.endsWith("bar-scene?track_id=id"));
+    sceneReads++;
+    return { ok: true, json: async () => scene };
+  },
+});
+const modules = {};
+function load(name) {
+  name = name.replace(/^\.\//, "");
+  return (modules[name] ??= new vm.SourceTextModule(
+    execFileSync(
+      "tar",
+      [
+        "-xOzf",
+        root + "dist/app.busyctl.music.tgz",
+        "app.busyctl.music/scripts/" + name,
+      ],
+      { encoding: "utf8" },
+    ),
+    { context: ctx },
+  ));
+}
+const main = load("main.js");
+await main.link((id) => load(id));
+await main.evaluate();
+await new Promise(setImmediate);
+async function draw() {
+  assert.ok(next);
+  let f = next;
+  next = null;
+  await f();
+}
+await draw();
+assert.equal(elements.get("artist").text, "Idle");
+action = "playing";
+await poll();
+await draw();
+assert.equal(elements.get("title").text, "Cafe");
+assert.equal(elements.get("status").text, "Now playing");
+input({ key: "ok", action: "short" });
+await draw();
+assert.ok(!elements.has("title"));
+assert.equal(
+  [...elements.keys()].filter((k) => k.startsWith("band")).length,
+  7,
+);
+frame = elements.get("band3").data;
+now += 150;
+await draw();
+assert.notEqual(elements.get("band3").data, frame);
+action = "paused";
+await poll();
+await draw();
+assert.equal(elements.get("status").text, "Paused");
+assert.equal(next, null);
+for (const e of elements.values()) {
+  if (e.type !== "xpmbitmap") continue;
+  const [sig, header, ...lines] = e.data.split("\n");
+  const [w, h, count] = header.split(" ").map(Number);
+  assert.equal(sig, "! XPM2");
+  assert.equal(lines.length, count + h);
+  for (const row of lines.slice(count)) assert.equal(row.length, w);
+  for (const color of lines.slice(0, count)) {
+    const rgb = color.slice(-6);
+    assert.equal(rgb.slice(0, 2), rgb.slice(2, 4));
+    assert.equal(rgb.slice(2, 4), rgb.slice(4));
+  }
+}
+assert.equal(sceneReads, 1);
+input({ key: "ok", action: "short" });
+await draw();
+assert.ok(!elements.has("band3"));
+assert.equal(elements.get("title").text, "Cafe");
+action = "unauthorized";
+await poll();
+await draw();
+assert.equal(elements.get("artist").text, "Check Jam reader key");
+assert.equal(elements.get("artist").color, "#999999FF");
+assert.ok(elements.get("artist").scroll_rate > 0);
+action = "dns";
+await poll();
+await draw();
+assert.match(elements.get("artist").text, /DNS/);
+action = "playing";
+await poll();
+await draw();
+assert.equal(elements.get("title").text, "Cafe");
+input({ key: "back", action: "short" });
+assert.equal(input, null);
+assert.equal(poll, null);
+assert.equal(next, null);
+console.log(
+  "Packaged playback, asset reuse, animation, paused pixels, view cleanup, unauthorized response and exit passed",
+);
