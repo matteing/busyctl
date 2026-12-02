@@ -144,13 +144,14 @@ result = 503;
 now = start + 45000;
 await refresh();
 await render();
-assert.equal(eta(0).text, "old");
-assert.equal(elements.get("destination-0").text, "Folsom");
+assert.equal(eta(0).text, "-");
+assert.match(elements.get("leg-detail-0").text, /Folsom.*Feed delayed/);
+assert.equal(elements.get("trip-name").text, "Work");
 result = 200;
 legs = [{ ...legs[0], status: "waiting", arrivals: [] }];
 await refresh();
 await render();
-assert.equal(eta(0).text, "…");
+assert.equal(eta(0).text, "-");
 assert.equal(eta(0).y, 8);
 assert.ok(!eta(1));
 legs = [
@@ -158,7 +159,7 @@ legs = [
 ];
 await refresh();
 await render();
-assert.equal(eta(0).text, "Zzz");
+assert.equal(eta(0).text, "-");
 result = 403;
 await refresh();
 await render();
