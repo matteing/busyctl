@@ -34,6 +34,8 @@ func newMuniCommand(device *deviceFlags, defaults muni.Config, run MuniRunner) *
 			return run(command.Context(), config)
 		},
 	}
+	command.Flags().StringVar(&config.Commute, "commute", defaults.Commute, "Strawberry commute ID or exact device-facing name")
+	command.Flags().StringVar(&config.StrawberryURL, "strawberry-url", defaults.StrawberryURL, "Strawberry server URL")
 	command.Flags().StringVar(&config.Location, "location", defaults.Location, "use to-openai, from-openai, auto, or LAT,LON")
 	command.Flags().StringVar(&config.Locator, "location-source", defaults.Locator, "runtime geolocation JSON endpoint")
 	command.Flags().BoolVar(&config.AllowNetworkLocation, "allow-network-location", defaults.AllowNetworkLocation, "allow auto mode to send your IP to the location service")

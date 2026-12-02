@@ -42,6 +42,8 @@ const (
 )
 
 type place struct {
+	feedKey    string
+	status     string
 	line       string
 	label      string
 	station    string
@@ -89,6 +91,9 @@ var metroLines = map[string]color.NRGBA{
 }
 
 type Config struct {
+	Commute              string
+	StrawberryURL        string
+	StrawberryKey        string
 	Host                 string
 	Token                string
 	Source               string
@@ -102,6 +107,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
+		Commute: os.Getenv("STRAWBERRY_MUNI_COMMUTE"), StrawberryURL: envOr("STRAWBERRY_URL", "https://jam.matteing.com"), StrawberryKey: os.Getenv("STRAWBERRY_MUNI_KEY"),
 		Host: envOr("BUSYBAR_HOST", "10.0.4.20"), Token: envOr("BUSYBAR_TOKEN", ""),
 		Source: defaultSource, Locator: envOr("MUNI_LOCATION_URL", defaultLocator),
 		APIKey: envOr("SFMTA_API_KEY", defaultAPIKey), Priority: 100,
@@ -113,6 +119,10 @@ func DefaultConfig() Config {
 func (config Config) Validate() error {
 	if config.Priority < 1 || config.Priority > 100 {
 		return fmt.Errorf("priority %d is outside 1-100", config.Priority)
+	}
+	if config.Commute != "" {
+		_, err := strawberryEndpoint(config)
+		return err
 	}
 	if _, err := url.ParseRequestURI(config.Source); err != nil {
 		return fmt.Errorf("invalid Muni source URL: %w", err)
@@ -190,9 +200,13 @@ func Run(ctx context.Context, config Config) error {
 		baseURL: strings.TrimRight(config.Source, "/"), apiKey: config.APIKey,
 		http: &http.Client{Timeout: 10 * time.Second},
 	}
-	selected, err := resolvePlaces(ctx, config, source)
-	if err != nil {
-		return err
+	var selected []place
+	if config.Commute == "" {
+		var err error
+		selected, err = resolvePlaces(ctx, config, source)
+		if err != nil {
+			return err
+		}
 	}
 	device := barapi.New(config.Host, config.Token)
 	version, err := device.Connect(ctx)
@@ -202,18 +216,8 @@ func Run(ctx context.Context, config Config) error {
 	if err := device.Clear(ctx, ApplicationID); err != nil {
 		return fmt.Errorf("reset BUSY Bar Muni display: %w", err)
 	}
-	badges := make(map[string]place)
-	for _, current := range selected {
-		badges[current.line] = current
-	}
-	for _, current := range badges {
-		asset, err := routeBadge(current.line, current.badgeColor)
-		if err != nil {
-			return err
-		}
-		if err := device.UploadAsset(ctx, ApplicationID, badgePath(current.line), asset); err != nil {
-			return fmt.Errorf("upload %s badge: %w", current.line, err)
-		}
+	if err := uploadBadges(ctx, device, selected); err != nil {
+		return err
 	}
 	if !config.KeepDisplay {
 		defer func() {
@@ -228,8 +232,34 @@ func Run(ctx context.Context, config Config) error {
 		latest: make(map[string][]arrival), pulseFrom: time.Now(), source: source,
 	}
 	fmt.Printf("Connected to BUSY Bar at %s (API %s)\n", config.Host, version.APISemver)
+	if config.Commute != "" {
+		return app.runStrawberry(ctx, config)
+	}
 	fmt.Printf("Muni is watching %s; predictions refresh every %s.\n", selectionDescription(selected), pollInterval)
 	return app.run(ctx)
+}
+
+func uploadBadges(ctx context.Context, device bar, selected []place) error {
+	badges := make(map[string]place)
+	for _, current := range selected {
+		badges[current.line] = current
+	}
+	for _, current := range badges {
+		asset, err := routeBadge(current.line, current.badgeColor)
+		if err != nil {
+			return err
+		}
+		if err := device.UploadAsset(ctx, ApplicationID, badgePath(current.line), asset); err != nil {
+			return fmt.Errorf("upload %s badge: %w", current.line, err)
+		}
+	}
+	return nil
+}
+func (p place) key() string {
+	if p.feedKey != "" {
+		return p.feedKey
+	}
+	return p.line
 }
 
 func (a *application) run(ctx context.Context) error {
@@ -300,7 +330,7 @@ func (a *application) refresh(ctx context.Context) {
 func (a *application) render(ctx context.Context, opacity int) {
 	elements := make([]barapi.Element, 0, min(2, len(a.selected))*3)
 	for index, current := range a.selected[:min(2, len(a.selected))] {
-		values := a.latest[current.line]
+		values := a.latest[current.key()]
 		station := current.station
 		if station == "" {
 			station = current.label
@@ -316,6 +346,11 @@ func (a *application) render(ctx context.Context, opacity int) {
 		etaAlpha := fmt.Sprintf("%02X", etaOpacity*255/100)
 		etaColor := "#FFF4D6" + etaAlpha
 		etaText := arrivalText(values)
+		if current.status == "waiting" {
+			etaText = "…"
+		} else if current.status == "stale" {
+			etaText = "old"
+		}
 		rowCenter := 8
 		if len(a.selected) > 1 {
 			rowCenter = index*8 + 4
@@ -335,7 +370,7 @@ func (a *application) render(ctx context.Context, opacity int) {
 
 func (a *application) shouldPulse() bool {
 	for _, current := range a.selected {
-		if lineShouldPulse(a.latest[current.line]) {
+		if lineShouldPulse(a.latest[current.key()]) {
 			return true
 		}
 	}

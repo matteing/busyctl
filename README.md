@@ -190,3 +190,13 @@ The resulting `bin/busyctl` is self-contained.
 ## Releases
 
 Pushing a semantic version tag such as `v0.2.0` runs the release workflow. It tests the exact tag and publishes CGO-free archives for macOS, Linux, and Windows on both amd64 and arm64.
+
+### Strawberry Muni commutes
+
+Choose the commute in Strawberry’s Muni backoffice and issue a device key with
+`muni:read` and that commute selected. Set `STRAWBERRY_MUNI_KEY` in the device
+environment, then run `busyctl muni --commute "To work"`. Supply the commute ID
+if two names match. The client reconnects to Strawberry and counts down locally.
+Set `STRAWBERRY_MUNI_COMMUTE` for a persistent selection or `STRAWBERRY_URL`
+for a self-hosted server. With no commute selected, the direct SFMTA mode works
+as before.
