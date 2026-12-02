@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "stop": {
+      "type": "string", "label": "Muni stop code", "default": "15240",
+      "min_length": 5, "max_length": 5
+    }
+  }
+}

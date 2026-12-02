@@ -28,11 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: busyctl/go.mod
-          cache-dependency-path: busyctl/go.sum
+      - uses: jdx/mise-action@v3
 
       - name: Validate semantic version tag
         shell: bash
@@ -45,11 +41,9 @@ jobs:
       - name: Verify matching Go module tag
         run: test "$(git rev-list -n 1 "busyctl/${GITHUB_REF_NAME}")" = "$(git rev-parse HEAD)"
 
-      - name: Test
-        run: go test ./...
-
-      - name: Vet
-        run: go vet ./...
+      - name: Check CLI and build all onboard packages
+        working-directory: .
+        run: mise run check
 
       - name: Build and publish archives
         uses: goreleaser/goreleaser-action@v7

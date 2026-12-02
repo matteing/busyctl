@@ -39,3 +39,7 @@ The first task starts the official generator under `onboard/apps/`. Choose an au
 - [Runtime and HTTP API reference](docs/runtime-api.md)
 - [Run the simulator and operate the body shell](docs/simulator.md)
 - [Inspect a package and install it on hardware](docs/packaging.md)
+
+## Muni Arrivals
+
+Run `mise run onboard:dev muni`. In the Apps web interface, set **Muni stop code** to the five-digit code on your stop sign. The default is 15240. Connect the bar to Wi-Fi, then launch Muni Arrivals. The front shows the next route and minutes; the rear shows the destination. OK refreshes immediately, and the app also polls every 30 seconds. A tilde marks a cached prediction while offline. Expired predictions are hidden. Back exits.

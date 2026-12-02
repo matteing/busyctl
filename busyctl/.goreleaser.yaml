@@ -40,6 +40,8 @@ checksum:
   algorithm: sha256
 
 release:
+  extra_files:
+    - glob: ../onboard/apps/*/dist/*.tgz
   name_template: "busyctl {{ .Tag }}"
   prerelease: auto
 
