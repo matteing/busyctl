@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: busyctl
+
 jobs:
   test:
     name: Test on macOS
@@ -18,22 +22,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - uses: jdx/mise-action@v3
+      - name: Check both products
+        working-directory: .
+        run: mise run check
+      - name: Build CLI
+        working-directory: .
+        run: mise run build
+      - uses: actions/upload-artifact@v4
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-
-      - name: Test
-        run: go test ./...
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Build
-        run: |
-          mkdir -p bin
-          go build -trimpath -o bin/busyctl ./cmd/busyctl
+          name: onboard-apps
+          path: onboard/apps/*/dist/*.tgz
+          if-no-files-found: error
 
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
@@ -50,8 +50,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+          go-version-file: busyctl/go.mod
+          cache-dependency-path: busyctl/go.sum
 
       - name: Build macOS, Linux, and Windows binaries
         shell: bash

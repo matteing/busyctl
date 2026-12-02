@@ -62,7 +62,7 @@ A non-isolated preview can stop the user's live app:
 ```sh
 capture_instance_dir="$(mktemp -d /tmp/busyctl-emulator.XXXXXX)"
 env BUSYCTL_INSTANCE_DIR="$capture_instance_dir" BUSYBAR_TOKEN= \
-  go run ./cmd/busyctl \
+  go -C busyctl run ./cmd/busyctl \
   --host 127.0.0.1:8080 \
   --keep-display \
   minecraft 127.0.0.1:25566 --poll 1h

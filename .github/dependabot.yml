@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directory: "/"
+    directory: "/busyctl"
     schedule:
       interval: monthly
     labels:
@@ -13,3 +13,8 @@ updates:
       interval: monthly
     labels:
       - dependencies
+
+  - package-ecosystem: npm
+    directory: "/onboard"
+    schedule:
+      interval: monthly

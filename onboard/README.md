@@ -1,0 +1,41 @@
+# Build an onboard app
+
+Wheel Counter runs inside the bar. Turn its wheel to change a number on the front display. The back display shows the control hint. A short Back saves the count and closes the app. Start it again to resume.
+
+From the repository root, with mise installed:
+
+```sh
+mise trust
+mise install
+mise run onboard:setup
+mise run onboard:sim
+```
+
+Leave the simulator running. In a second terminal at the same root:
+
+```sh
+mise run onboard:dev counter
+```
+
+Open [the simulator window](http://127.0.0.1:8640/emulator). Select **3D** to see the body shell. Edit the hint in [main.ts](apps/counter/src/main.ts) and save. The development task type-checks, rebuilds, installs and launches the app on loopback. Ctrl-C stops the watcher.
+
+## How the counter works
+
+1. The firmware reads [the manifest](apps/counter/src/appmeta/manifest.json) and starts the bundled JavaScript. Node, TypeScript and the BUSY CLI run on the development computer.
+2. The app reads its previous count from `localStorage`. It sends a JSON frame to `POST http://localhost/api/display/draw`. Inside the app, localhost is the bar. The draw request uses the manifest ID for ownership and stable element IDs to update each display.
+3. `listen("input", handler)` keeps the app alive. Each encoder event carries a signed delta. If a draw is in flight, the next draw uses the latest count. This keeps wheel input responsive when the bar processes requests slowly.
+4. A short Back writes the count and detaches the listener. When pending work finishes the runtime exits. Holding Back force-quits, bypassing the save handler.
+
+## Add another app
+
+```sh
+mise run onboard:new my-clock
+mise run onboard:dev my-clock
+mise run onboard:pack my-clock
+```
+
+The first task starts the official generator under `onboard/apps/`. Choose an author, a permanent ID such as `app.yourname.my_clock`, a display name, and a minimum HTTP API version. The onboard workspace uses one lockfile and installs app dependencies locally so the upstream builder can find each app’s font maps. Commit the app source and updated workspace lockfile. Each app owns its manifest version and can be packaged independently.
+
+- [Runtime and HTTP API reference](docs/runtime-api.md)
+- [Run the simulator and operate the body shell](docs/simulator.md)
+- [Inspect a package and install it on hardware](docs/packaging.md)

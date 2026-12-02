@@ -15,7 +15,7 @@ changed.
 Pass busyctl a host without a URL scheme:
 
 ```sh
-go run ./cmd/busyctl --host 127.0.0.1:8080 clock
+go -C busyctl run ./cmd/busyctl --host 127.0.0.1:8080 clock
 ```
 
 ## Display endpoints
