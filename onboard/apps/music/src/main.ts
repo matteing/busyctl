@@ -15,8 +15,8 @@ declare function listen(
 ): () => void;
 type Track = { id: string; name: string; artist: string; artwork_url?: string };
 type Snapshot = {
-  current: { playback?: { track: Track } | null };
-  recent: { tracks: Track[] };
+  current: { sync_status?: string; playback?: { track: Track } | null };
+  recent: { unavailable?: boolean; tracks: Track[] };
 };
 const id = manifest.id;
 const device = "http://localhost/api";
@@ -34,6 +34,7 @@ let frame = 0,
   phase = 0,
   deadline = 0,
   status = "Connecting to Jam";
+let issue = false;
 let full = true,
   busy = false,
   revision = 0,
@@ -46,8 +47,9 @@ function invalidate() {
   full = true;
   schedule(10);
 }
-function message(value: string) {
-  if (status !== value) {
+function message(value: string, error = false) {
+  if (status !== value || issue !== error) {
+    issue = error;
     status = value;
     invalidate();
   }
@@ -88,7 +90,7 @@ async function draw() {
   if (closed || busy) return;
   busy = true;
   const token = revision,
-    mode = !!track && visual,
+    mode = !!track && visual && !issue,
     now = Date.now();
   let delay = 10000;
   try {
@@ -101,7 +103,18 @@ async function draw() {
       if (closed || token !== revision) return;
     }
     const elements: Element[] = [];
-    if (track) {
+    if (issue) {
+      if (full)
+        elements.push(
+          ...covers(fallback, true),
+          text("title", "Jam Music", 0, "#777777FF", false),
+          {
+            ...text("artist", status, 7, "#999999FF", true),
+            scroll_rate: 500,
+            scroll_repeat_delay: 700,
+          },
+        );
+    } else if (track) {
       if (playing && now >= deadline && !full) {
         if (mode) {
           const elapsed = 1 + Math.floor((now - deadline) / (1000 / 15));
@@ -132,7 +145,13 @@ async function draw() {
       elements.push(
         ...covers(fallback, false),
         text("title", "Jam Music", 0, "#FFFFFFFF", false),
-        text("artist", key ? "See rear" : "Add key", 7, "#A8A8A8FF", false),
+        text(
+          "artist",
+          status === "Idle" ? "Idle" : "Connecting",
+          7,
+          "#A8A8A8FF",
+          false,
+        ),
       );
     }
     if (full)
@@ -160,7 +179,7 @@ async function draw() {
     if (elements.length) await display("POST", { priority: 100, elements });
     previousVisual = mode;
     if (token === revision) {
-      if (playing && track) {
+      if (playing && track && !issue) {
         const interval = mode ? 1000 / 15 : phase % 2 === 0 ? 6000 : 3000;
         if (now >= deadline || !deadline) deadline = now + interval;
         delay = deadline - Date.now();
@@ -172,7 +191,7 @@ async function draw() {
     delay = 10000;
   } finally {
     busy = false;
-    if (token !== revision || full || (playing && track))
+    if (token !== revision || full || (playing && track && !issue))
       schedule(token === revision ? delay : 10);
   }
 }
@@ -184,29 +203,53 @@ async function get(path: string) {
 async function poll() {
   if (closed || polling || !key) return;
   polling = true;
+  let failure = "Cannot reach Jam - check Wi-Fi";
   try {
-    const r = await get("snapshot");
+    const r = await get("snapshot?view=bar");
     if (!r.ok) {
       message(
         r.status === 401 || r.status === 403
           ? "Check Jam reader key"
-          : "Reconnecting to Jam",
+          : "Jam returned HTTP " + r.status,
+        true,
       );
       return;
     }
+    failure = "Invalid Jam music response";
     const snap: Snapshot = await r.json();
     if (closed) return;
     if (!snap.current || !snap.recent) throw Error("Snapshot");
+    if (!Array.isArray(snap.recent.tracks)) throw Error("Snapshot");
+    const sync = snap.current.sync_status;
+    if (sync === "needs_reauthorization") {
+      message("Reconnect Apple Music in Jam", true);
+      return;
+    }
+    if (
+      sync === "signing_key_error" ||
+      sync === "configuration_error" ||
+      sync === "disconnected"
+    ) {
+      message("Check Jam music configuration", true);
+      return;
+    }
+    if (
+      snap.recent.unavailable ||
+      (sync === "degraded" && !snap.current.playback)
+    ) {
+      message("Jam music feed unavailable - retrying", true);
+      return;
+    }
     const active = snap.current.playback?.track;
-    const candidate = active || track || snap.recent.tracks[0];
+    const candidate = active || track;
     if (!candidate) {
-      message("Waiting for music");
+      message("Idle");
       return;
     }
     const name = clean(candidate.name),
       artist = clean(candidate.artist);
     if (!name && !artist) {
-      message("Waiting for music");
+      message("Idle");
       return;
     }
     const identity = JSON.stringify([
@@ -253,7 +296,7 @@ async function poll() {
     }
     message(playing ? "Now playing" : "Paused");
   } catch {
-    message("Reconnecting to Jam");
+    message(failure, true);
   } finally {
     polling = false;
   }
@@ -280,11 +323,12 @@ async function start() {
   key = String(values.jam_reader_key || "").trim();
   visual = values.view === "visualizer";
   if (!key) {
-    message("Add Jam key in web console");
+    message("Add Jam reader key in web console", true);
     return;
   }
   invalidate();
   pollTimer = setInterval(poll, 10000);
   await poll();
 }
-void start().catch(() => message("Check app settings"));
+invalidate();
+void start().catch(() => message("Cannot load Jam Music settings", true));
