@@ -1,10 +1,19 @@
 {
   "format_version": 1,
-  "version": 1,
+  "version": 2,
   "fields": {
-    "stop": {
-      "type": "string", "label": "Muni stop code", "default": "15240",
-      "min_length": 5, "max_length": 5
+    "jam_reader_key": {
+      "type": "string",
+      "label": "Jam Muni reader key",
+      "sensitive": true,
+      "max_length": 255,
+      "default": ""
+    },
+    "commute": {
+      "type": "string",
+      "label": "Commute ID or exact label",
+      "max_length": 255,
+      "default": ""
     }
   }
 }

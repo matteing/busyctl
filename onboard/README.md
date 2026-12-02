@@ -42,7 +42,11 @@ The first task starts the official generator under `onboard/apps/`. Choose an au
 
 ## Muni Arrivals
 
-Run `mise run onboard:dev muni`. In the Apps web interface, set **Muni stop code** to the five-digit code on your stop sign. The default is 15240. Connect the bar to Wi-Fi, then launch Muni Arrivals. The front shows the next route and minutes; the rear shows the destination. OK refreshes immediately, and the app also polls every 30 seconds. A tilde marks a cached prediction while offline. Expired predictions are hidden. Back exits.
+Install Muni Arrivals, then open its settings in the bar’s Apps web console. Enter a Jam key with `muni:read` and a grant for the commute. If the key can read one commute, leave **Commute ID or exact label** empty. For multiple commutes, enter a label or use the ID to disambiguate duplicate labels. Save and launch the app. Upgrading from the stop-code version requires this one-time setup.
+
+The front shows the first two supported metro legs in commute order, using the CLI’s J/K/L/M/N/T badges. A single leg is centered. The ETA pulses **Now** in the final minute. **Zzz** means the feed is live with no upcoming arrivals, **…** means waiting, and **old** means the last successful feed update is at least 45 seconds old. During a network failure the app ages the in-memory board locally. A denied commute clears its board. OK refreshes and Back exits.
+
+The app reads `GET /v1/muni/commutes` and `GET /v1/muni/commutes/{id}/arrivals` from Jam over HTTPS. It refreshes every 15 seconds and updates the countdown between requests. The key lives in the device settings. Use `mise run onboard:dev muni` for the simulator or `mise run onboard:pack muni` to build the installable archive.
 
 ## Jam Music
 
