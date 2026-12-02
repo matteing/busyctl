@@ -101,8 +101,10 @@ async function display(method: string, body: object) {
 async function draw() {
   if (closed || busy) return;
   busy = true;
+  const failed = issue || artworkStatus.startsWith("Art ");
+  const animate = playing && !failed;
   const token = revision,
-    mode = !!track && visual && !issue && !artworkStatus.startsWith("Art "),
+    mode = !!track && visual,
     now = Date.now();
   const frame = frameAt(now);
   let delay = 10000;
@@ -118,12 +120,12 @@ async function draw() {
     }
     // Firmware pauses its native timer at the end of a held section. A new
     // player starts the resumed section without waking the bar while paused.
-    if (hasNativePlayer && mode && playing && animationSince === undefined) {
+    if (hasNativePlayer && mode && animate && animationSince === undefined) {
       await display("DELETE", { element_ids: ["spectrum"] });
       hasNativePlayer = false;
     }
     const elements: Element[] = [];
-    if (issue || artworkStatus.startsWith("Art ")) {
+    if (!visual && failed) {
       if (full)
         elements.push(
           ...covers(
@@ -146,9 +148,9 @@ async function draw() {
     } else if (track) {
       if (!mode && playing && now >= deadline && !full) phase = (phase + 1) % 4;
       if (full)
-        elements.push(...covers(artReady ? scene : blankCover, !playing));
+        elements.push(...covers(artReady ? scene : blankCover, !animate));
       if (mode) {
-        elements.push(...visualizer(scene, playing, frame));
+        elements.push(...visualizer(scene, animate, frame));
       } else
         elements.push(
           text(
@@ -181,9 +183,13 @@ async function draw() {
           type: "text",
           display: "back",
           text:
-            !issue && track && artworkStatus
-              ? status + " / " + artworkStatus
-              : status,
+            visual && failed
+              ? track
+                ? "Paused"
+                : "Idle"
+              : !visual && !issue && track && artworkStatus
+                ? status + " / " + artworkStatus
+                : status,
           x: 2,
           y: 24,
           font: "small",
@@ -202,7 +208,7 @@ async function draw() {
     if (elements.length) await display("POST", { priority: 100, elements });
     hasNativePlayer = mode;
     heldFrame = frame;
-    animationSince = mode && playing ? Date.now() : undefined;
+    animationSince = mode && animate ? Date.now() : undefined;
     previousVisual = mode;
     if (token === revision) {
       if (!mode && playing && track && !issue) {
@@ -307,6 +313,10 @@ async function poll() {
       }
     }
     if (closed) return;
+    if (visual && track && changed && (delayed || note.startsWith("Art "))) {
+      message(delayed ? "Jam music sync delayed - retrying" : note, true);
+      return;
+    }
     const redraw =
       changed ||
       activeNow !== playing ||

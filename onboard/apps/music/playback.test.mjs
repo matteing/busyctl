@@ -70,7 +70,10 @@ const ctx = vm.createContext({
         ok: true,
         json: async () => ({
           current: { playback: action === "playing" ? { track } : null },
-          recent: { tracks: action === "waiting" ? [] : [track] },
+          recent: {
+            unavailable: action === "delayed",
+            tracks: action === "waiting" ? [] : [track],
+          },
         }),
       };
     }
@@ -139,7 +142,7 @@ assert.equal(elements.get("spectrum").loop, true);
 assert.equal(elements.get("spectrum").section, "play0");
 now += 1000;
 assert.equal(next, null);
-action = "paused";
+action = "delayed";
 await poll();
 await draw();
 assert.equal(elements.get("status").text, "Paused");
@@ -163,6 +166,18 @@ action = "playing";
 await poll();
 await draw();
 assert.equal(elements.get("spectrum").section, "play15");
+for (const failure of ["dns", "unauthorized", "paused"]) {
+  action = failure;
+  await poll();
+  await draw();
+  assert.equal(elements.get("spectrum").section, "hold15");
+  assert.equal(elements.has("artist"), false);
+  assert.equal(elements.get("status").text, "Paused");
+  action = "playing";
+  await poll();
+  await draw();
+  assert.equal(elements.get("spectrum").section, "play15");
+}
 assert.equal(sceneReads, 1);
 input({ key: "ok", action: "short" });
 await draw();
