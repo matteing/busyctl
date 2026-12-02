@@ -52,31 +52,53 @@ export function covers(scene: Scene, paused: boolean) {
   }
   return result;
 }
-export function visualizer(scene: Scene): Element[] {
-  const colors = [],
-    rows = [];
-  for (let y = 0; y < 7; y++) {
-    colors.push(symbols[y] + " c #" + scene.body[3].slice(y * 12, y * 12 + 6));
-    rows.push(symbols[y].repeat(55));
-  }
-  return [
-    {
+// Each strip shares one of the host's four edge-shading tables.
+const widths = [1, 1, 1, 49, 1, 1, 1];
+export const visualIds = [...widths.map((_, i) => "gradient" + i), "spectrum"];
+
+function grayscale(hex: string) {
+  const rgb = parseInt(hex, 16);
+  const gray =
+    (54 * (rgb >> 16) + 183 * ((rgb >> 8) & 255) + 19 * (rgb & 255) + 128) >> 8;
+  return ("0" + gray.toString(16)).slice(-2).repeat(3);
+}
+
+export function visualizer(
+  scene: Scene,
+  playing: boolean,
+  frame: number,
+): Element[] {
+  let x = 16;
+  const elements: Element[] = widths.map((width, i) => {
+    const colors = [],
+      rows = [];
+    const table = scene.body[Math.min(i, 6 - i)];
+    for (let y = 0; y < 14; y++) {
+      const rgb = table.slice(y * 6, y * 6 + 6);
+      colors.push(symbols[y] + " c #" + (playing ? rgb : grayscale(rgb)));
+      rows.push(symbols[y].repeat(width));
+    }
+    const layer = {
       ...bitmap(
-        "gradient",
-        16,
-        9,
-        ["! XPM2", "55 7 7 1", ...colors, ...rows].join("\n"),
+        "gradient" + i,
+        x,
+        1,
+        ["! XPM2", width + " 14 14 1", ...colors, ...rows].join("\n"),
       ),
       z_index: 5,
-    },
-    {
-      id: "spectrum",
-      type: "animation",
-      path: "animations/spectrum.anim",
-      x: 16,
-      y: 9,
-      z_index: 10,
-      loop: true,
-    },
-  ];
+    };
+    x += width;
+    return layer;
+  });
+  elements.push({
+    id: "spectrum",
+    type: "animation",
+    path: "animations/spectrum.anim",
+    x: 16,
+    y: 1,
+    section: (playing ? "play" : "hold") + frame,
+    loop: playing,
+    z_index: 10,
+  });
+  return elements;
 }
