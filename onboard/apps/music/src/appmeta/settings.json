@@ -1,0 +1,22 @@
+{
+  "format_version": 1,
+  "version": 1,
+  "fields": {
+    "jam_reader_key": {
+      "label": "Jam reader key",
+      "type": "string",
+      "sensitive": true,
+      "max_length": 255,
+      "default": ""
+    },
+    "view": {
+      "label": "Default view",
+      "type": "enum",
+      "default": "titles",
+      "options": [
+        {"value": "titles", "label": "Titles"},
+        {"value": "visualizer", "label": "Visualizer"}
+      ]
+    }
+  }
+}
