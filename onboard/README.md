@@ -42,9 +42,9 @@ The first task starts the official generator under `onboard/apps/`. Choose an au
 
 ## Muni Arrivals
 
-Install Muni Arrivals, then open its settings in the bar’s Apps web console. Enter a Jam key with `muni:read` and a grant for the commute. If the key can read one commute, leave **Commute ID or exact label** empty. For multiple commutes, enter a label or use the ID to disambiguate duplicate labels. Save and launch the app. Upgrading from the stop-code version requires this one-time setup.
+Install Muni Arrivals, then open its settings in the bar’s Apps web console. Enter a Jam key with `muni:read` and a grant for the commute. Choose **Work** or **Home** under **Starting direction**. These select Jam’s **To work** and **To home** boards (also accepts **Work** and **Home** labels). Give the reader key a grant for each direction you use. Save and launch the app. Upgrading from the stop-code version requires this one-time setup.
 
-The front shows the first two supported metro legs in commute order, using the CLI’s J/K/L/M/N/T badges. A single leg is centered. The ETA pulses **Now** in the final minute. **Zzz** means the feed is live with no upcoming arrivals, **…** means waiting, and **old** means the last successful feed update is at least 45 seconds old. During a network failure the app ages the in-memory board locally. A denied commute clears its board. OK refreshes and Back exits.
+The front shows the first two supported metro legs in commute order, using the CLI’s J/K/L/M/N/T badges. A single leg is centered. The ETA pulses **Now** in the final minute. **Zzz** means the feed is live with no upcoming arrivals, **…** means waiting, and **old** means the last successful feed update is at least 45 seconds old. During a network failure the app ages the in-memory board locally. A denied commute clears its board. Turn the wheel clockwise for Home and counterclockwise for Work. The train transition plays once, then the board shows the new trip in transfer order. OK refreshes and Back exits.
 
 The app reads `GET /v1/muni/commutes` and `GET /v1/muni/commutes/{id}/arrivals` from Jam over HTTPS. It refreshes every 15 seconds and updates the countdown between requests. The key lives in the device settings. Use `mise run onboard:dev muni` for the simulator or `mise run onboard:pack muni` to build the installable archive.
 

@@ -10,8 +10,7 @@ let now = Date.UTC(2026, 11, 1),
   directoryCalls = 0,
   input,
   refresh,
-  render,
-  selector = "";
+  render;
 const start = now,
   elements = new Map();
 const leg = (route, stop, direction, seconds) => ({
@@ -57,7 +56,7 @@ const ctx = vm.createContext({
       return {
         ok: true,
         json: async () => ({
-          values: { jam_reader_key: "fixture", commute: selector },
+          values: { jam_reader_key: "fixture", direction: "work" },
         }),
       };
     if (url.includes("/display/draw")) {
@@ -71,14 +70,28 @@ const ctx = vm.createContext({
       directoryCalls++;
       return {
         ok: true,
-        json: async () => ({ commutes: [{ id: "id", label: "Home" }] }),
+        json: async () => ({
+          commutes: [
+            { id: "id", label: "To work" },
+            { id: "home-id", label: "To home" },
+          ],
+        }),
       };
     }
-    assert.equal(url, "https://jam.matteing.com/v1/muni/commutes/id/arrivals");
+    const home = url.endsWith("/home-id/arrivals");
+    if (!home)
+      assert.equal(
+        url,
+        "https://jam.matteing.com/v1/muni/commutes/id/arrivals",
+      );
     return {
       ok: result === 200,
       status: result,
-      json: async () => ({ id: "id", label: "Home", legs }),
+      json: async () => ({
+        id: home ? "home-id" : "id",
+        label: home ? "To home" : "To work",
+        legs: home ? legs.slice().reverse() : legs,
+      }),
     };
   },
 });
@@ -113,6 +126,20 @@ const initial = eta(0).color;
 now += 800;
 await render();
 assert.notEqual(eta(0).color, initial);
+input({ key: "encoder", delta: 1 });
+await new Promise(setImmediate);
+await render();
+assert.equal(elements.get("commute").text, "To Home");
+assert.equal(elements.get("route-0").path, "images/t-badge.png");
+assert.equal(elements.get("trip-home").type, "animation");
+now += 1100;
+await render();
+assert.ok(!elements.has("trip-home"));
+input({ key: "encoder", delta: -1 });
+await new Promise(setImmediate);
+await render();
+assert.equal(elements.get("route-0").path, "images/n-badge.png");
+assert.equal(elements.get("trip-work").type, "animation");
 result = 503;
 now = start + 45000;
 await refresh();

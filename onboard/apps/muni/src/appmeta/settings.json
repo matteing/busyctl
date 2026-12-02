@@ -9,11 +9,20 @@
       "max_length": 255,
       "default": ""
     },
-    "commute": {
-      "type": "string",
-      "label": "Commute ID or exact label",
-      "max_length": 255,
-      "default": ""
+    "direction": {
+      "type": "enum",
+      "label": "Starting direction",
+      "default": "work",
+      "options": [
+        {
+          "value": "work",
+          "label": "Work"
+        },
+        {
+          "value": "home",
+          "label": "Home"
+        }
+      ]
     }
   }
 }
