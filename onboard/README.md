@@ -43,3 +43,11 @@ The first task starts the official generator under `onboard/apps/`. Choose an au
 ## Muni Arrivals
 
 Run `mise run onboard:dev muni`. In the Apps web interface, set **Muni stop code** to the five-digit code on your stop sign. The default is 15240. Connect the bar to Wi-Fi, then launch Muni Arrivals. The front shows the next route and minutes; the rear shows the destination. OK refreshes immediately, and the app also polls every 30 seconds. A tilde marks a cached prediction while offline. Expired predictions are hidden. Back exits.
+
+## Jam Music
+
+Install the Jam Music package from the bar’s Apps web console. Open its settings, paste a Jam key with the Music website reader role into **Jam reader key**, choose **Titles** or **Visualizer**, save, and launch the app. Relaunch after editing the settings. OK switches views for the current session. A short Back exits.
+
+The app polls Jam’s music snapshot every ten seconds. While playing, it scrolls titles or animates a 55×14 spectrum beside the album cover. Pausing holds the last track in grayscale. The spectrum is a deterministic album-colored animation. If Jam cannot supply artwork, the app uses its red music-note icon and retries. On a healthy cold start with no playback, the front shows **Idle**. Setup, authentication, network, and Jam sync failures scroll across the front in gray and appear on the rear. A successful poll clears the error.
+
+Run `mise run onboard:dev music` against the simulator or `mise run onboard:pack music` to produce `onboard/apps/music/dist/app.busyctl.music.tgz`. Simulator and hardware settings are independent. The package contains an empty key field. Jam’s matching `/v1/music/bar-scene?track_id=…` endpoint uses the Go renderer in `busyctl/cmd/jam-render`.
