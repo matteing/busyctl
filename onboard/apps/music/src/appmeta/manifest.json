@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "app.busyctl.music",
   "name": "Jam Music",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api_version": "27.16.0",
   "author": "busyctl",
   "heap_size_kib": 384
