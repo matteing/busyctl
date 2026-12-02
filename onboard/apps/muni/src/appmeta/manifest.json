@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "app.busyctl.muni",
   "name": "Muni Arrivals",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "api_version": "27.16.0",
   "author": "busyctl"
 }
