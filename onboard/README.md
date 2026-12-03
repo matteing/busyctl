@@ -61,3 +61,7 @@ Run `mise run onboard:dev music` against the simulator or `mise run onboard:pack
 Twitter Followers tracks **@matteing** using the public FxTwitter profile endpoint. The front shows a blue bird, floating gold favorite stars and a compact follower count. Each successful refresh compares the exact count with the previous reading. A green up arrow marks a net gain, a coral down arrow marks a net loss, and a blue dash marks an unchanged count. The back shows the exact count, signed change and refresh status. Press **OK** to refresh. The app refreshes every five minutes and retries after 30 seconds if the profile is unavailable. A dim count is the last successful reading saved on the bar.
 
 Run `mise run onboard:dev twitter` for the simulator or `mise run onboard:pack twitter` to build `app.busyctl.twitter.tgz`. No login or API key is needed.
+
+## Jam Net Traffic
+
+Display one machine’s live network rates and switch sources in the app’s Device setting. See the [relay and picker setup](apps/net-traffic/README.md).

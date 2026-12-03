@@ -1,0 +1,9 @@
+{
+  "format_version": 1,
+  "id": "app.busyctl.net_traffic",
+  "name": "Jam Net Traffic",
+  "version": "0.1.0",
+  "api_version": "27.15.0",
+  "description": "Live network traffic from the selected Jam machine",
+  "author": "mrlunev and busyctl contributors"
+}

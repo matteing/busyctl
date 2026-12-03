@@ -1,0 +1,9 @@
+{
+  "name": "net-traffic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "busy-cli build"
+  }
+}
