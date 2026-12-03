@@ -41,19 +41,13 @@ panel = []
 for y in range(16):
     row = []
     for x in range(72):
-        # Cyan light from the badge falls off into ink behind the numerals.
+        # Cyan light from the left edge falls off into ink behind the numerals.
         glow = math.exp(-x / 31) * (1 - y / 23)
         color = mix((8, 22, 59), (29, 161, 236), glow)
         rim = max(0, 1 - abs(68 - x) / 20) * (y / 15)**2
         color = mix(color, (46, 86, 157), rim)
-        if x < 17 and (x, y) not in ((0, 0), (16, 0), (0, 15), (16, 15)):
-            color = mix((70, 203, 255), (5, 93, 189), y / 15)
-            if y == 0:
-                color = (145, 229, 255)
-            if bird_pixel(x - 1, y - 2):
-                color = (10, 104, 177)
-            if bird_pixel(x - 1, y - 1):
-                color = mix((255, 255, 255), (196, 237, 255), y / 15)
+        if bird_pixel(x - 1, y - 1):
+            color = mix((255, 255, 255), (196, 237, 255), y / 15)
         row.append((*color, 255))
     panel.append(row)
 png(src / "images/sky.png", panel)
