@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "busy-cli build"
+    "build": "busy-cli build",
+    "test": "npm run build && node --experimental-vm-modules trends.test.mjs"
   }
 }

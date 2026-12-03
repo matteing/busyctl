@@ -10,6 +10,7 @@ let count: number | undefined = saved && /^\d+$/.test(saved) && Number.isSafeInt
   ? Number(saved) : undefined;
 let status = count === undefined ? "Loading" : "Last known";
 let detail = "";
+let delta: number | undefined;
 let closed = false;
 let fetching = false;
 let timer: number | undefined;
@@ -44,11 +45,17 @@ async function draw() {
           x: 59, y: 0, section: "default", loop: true, z_index: 1 },
       );
       const front = count === undefined ? status : abbreviated(count);
+      const trend = status !== "Live" || delta === undefined ? "unknown"
+        : delta > 0 ? "up" : delta < 0 ? "down" : "steady";
+      const change = delta === undefined ? "First reading" : delta === 0 ? "No change"
+        : (delta > 0 ? "+" : "") + delta + " since last check";
       elements.push(
-        label("handle", "@" + handle, 18, 4, "#9ADFFFFF"),
-        label("followers", front, 18, 12, status === "Live" ? "#FFFFFFFF" : "#A0B6CAFF"),
+        { id: "trend", type: "image", path: "images/" + trend + ".png", x: 20, y: 10, z_index: 3 },
+        label("handle", "@" + handle, 20, 4, "#C2EAFFFF"),
+        label("followers", front, trend === "unknown" ? 20 : 27, 12, status === "Live" ? "#FFFFFFFF" : "#A0B6CAFF"),
         label("profile", "Twitter / @" + handle, 5, 12, "#FFFFFFFF", true),
-        label("exact", count === undefined ? "Followers unavailable" : count + " followers", 5, 35, "#FFFFFFFF", true),
+        label("exact", count === undefined ? "Followers unavailable" : count + " followers", 5, 29, "#FFFFFFFF", true),
+        label("change", status === "Live" ? change : "", 5, 42, "#FFFFFFFF", true),
         label("status", status + "   OK: refresh", 5, 56, "#FFFFFFFF", true),
         label("detail", detail, 5, 70, "#FFFFFFFF", true),
       );
@@ -77,6 +84,7 @@ async function refresh() {
     if (user?.screen_name?.toLowerCase() !== handle || !Number.isSafeInteger(user.followers) || user.followers < 0)
       throw Error("Invalid profile");
     if (closed) return;
+    delta = count === undefined ? undefined : user.followers - count;
     count = user.followers as number;
     status = "Live";
     detail = "";
