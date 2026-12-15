@@ -63,7 +63,7 @@ const ctx = vm.createContext({
       return { ok: true };
     }
     assert.equal(req.headers.Authorization, "Bearer test");
-    if (url.includes("/snapshot?")) {
+    if (url.includes("/playback?view=compact")) {
       if (action === "dns") throw new TypeError("DNS timeout");
       if (action === "unauthorized") return { ok: false, status: 401 };
       return {
@@ -77,7 +77,7 @@ const ctx = vm.createContext({
         }),
       };
     }
-    assert.ok(url.endsWith("bar-scene?track_id=id"));
+    assert.ok(url.endsWith("tracks/id/scene"));
     sceneReads++;
     return { ok: true, json: async () => scene };
   },

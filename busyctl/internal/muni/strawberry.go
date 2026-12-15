@@ -70,12 +70,12 @@ func resolveCommute(ctx context.Context, u *url.URL, c Config) (string, error) {
 	if res.StatusCode != 200 {
 		return "", fmt.Errorf("commute directory returned %d", res.StatusCode)
 	}
-	var list struct{ Commutes []struct{ ID, Label string } }
+	var list struct{ Items []struct{ ID, Label string } }
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&list); err != nil {
 		return "", err
 	}
 	id := ""
-	for _, item := range list.Commutes {
+	for _, item := range list.Items {
 		if item.ID == c.Commute {
 			return item.ID, nil
 		}

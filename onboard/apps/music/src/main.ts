@@ -237,7 +237,7 @@ async function poll() {
   polling = true;
   let failure = "Cannot reach Jam - check Wi-Fi";
   try {
-    const r = await get("snapshot?view=bar");
+    const r = await get("playback?view=compact");
     if (!r.ok) {
       message(
         r.status === 401 || r.status === 403
@@ -298,7 +298,7 @@ async function poll() {
       note = "Art unavailable";
       try {
         const asset = await get(
-          "bar-scene?track_id=" + encodeURIComponent(candidate.id),
+          "tracks/" + encodeURIComponent(candidate.id) + "/scene",
         );
         if (asset.ok) {
           const data = await asset.json();

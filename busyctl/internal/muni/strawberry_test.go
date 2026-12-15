@@ -25,7 +25,7 @@ func TestStrawberryDirectoryAndChannel(t *testing.T) {
 			http.Error(w, "missing token", 401)
 			return
 		}
-		_, _ = w.Write([]byte(`{"commutes":[{"id":"example","label":"Morning"}]}`))
+		_, _ = w.Write([]byte(`{"items":[{"id":"example","label":"Morning"}]}`))
 	})
 	mux.HandleFunc("/socket/websocket", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.Header.Get("Sec-WebSocket-Protocol"), "base64url.bearer.phx."+base64.RawStdEncoding.EncodeToString([]byte(token))) || r.URL.Query().Get("vsn") != "2.0.0" {

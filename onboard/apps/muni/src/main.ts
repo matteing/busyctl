@@ -138,9 +138,9 @@ async function refresh() {
       if (!directoryCache) {
         const directory = await request("", version);
         if (!directory || closed || version !== selection) return;
-        if (!Array.isArray(directory.commutes))
+        if (!Array.isArray(directory.items))
           throw Error("Invalid directory");
-        directoryCache = directory.commutes as Commute[];
+        directoryCache = directory.items as Commute[];
       }
       const list = directoryCache;
       const matches = list.filter((c) =>
